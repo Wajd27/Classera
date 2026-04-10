@@ -1,0 +1,308 @@
+```mermaid
+---
+title: Classera Platform - Data Flow Diagrams
+---
+
+%% ============================================================================
+%% 1. STUDENT REGISTRATION FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Student Registration Flow"
+        A1[Visitor/Student] -->|Fills Form| B1[Registration Form]
+        B1 -->|Submit| C1{Registration Source}
+        
+        C1 -->|Self Registration| D1[Create User Account]
+        C1 -->|Form Submission| E1[Store in registration_forms]
+        C1 -->|Institute Added| F1[Manager Creates Account]
+        
+        E1 -->|Review| G1[Institute Manager]
+        G1 -->|Approve| D1
+        G1 -->|Reject| H1[Send Rejection Email]
+        
+        D1 -->|Create| I1[users table]
+        I1 -->|Link| J1[students table]
+        J1 -->|Set Status| K1[Registration Status]
+        K1 -->|Pending/Approved| L1[Student Dashboard]
+        
+        D1 -->|Send Email| M1[Welcome Email + Credentials]
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 2. COURSE ENROLLMENT FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Course Enrollment Flow"
+        A2[Student] -->|Browse| B2[Course Catalog]
+        B2 -->|Select Course| C2{Check Eligibility}
+        
+        C2 -->|Not Eligible| D2[Show Error Message]
+        C2 -->|Eligible| E2{Course Full?}
+        
+        E2 -->|Yes| F2[Add to Waitlist]
+        E2 -->|No| G2{Free or Paid?}
+        
+        G2 -->|Free| H2[Create Enrollment]
+        G2 -->|Paid| I2[Payment Gateway]
+        
+        I2 -->|Payment Success| J2[Record in student_payments]
+        J2 -->|Create| H2
+        I2 -->|Payment Failed| K2[Show Error]
+        
+        H2 -->|Insert| L2[course_enrollments table]
+        L2 -->|Update| M2[courses.current_enrollment++]
+        L2 -->|Update| N2[students.total_courses_enrolled++]
+        
+        H2 -->|Send| O2[Enrollment Confirmation Email]
+        H2 -->|Notify| P2[Teacher Notification]
+        H2 -->|Grant Access| Q2[Course Materials]
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 3. EXAM SUBMISSION FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Exam Submission Flow"
+        A3[Student] -->|Access| B3[View Available Exams]
+        B3 -->|Select| C3{Check Eligibility}
+        
+        C3 -->|Not Eligible| D3[Show Error]
+        C3 -->|Eligible| E3{Check Attempts}
+        
+        E3 -->|Max Reached| F3[Show Limit Message]
+        E3 -->|Can Attempt| G3[Start Exam]
+        
+        G3 -->|Create| H3[exam_attempts table]
+        H3 -->|Load| I3[Exam Questions]
+        I3 -->|Randomize if Enabled| J3[Display Questions]
+        
+        J3 -->|Answer| K3[Save Answers Incrementally]
+        K3 -->|Store| L3[exam_answers table]
+        
+        J3 -->|Time Expires / Submit| M3{Auto-grade?}
+        
+        M3 -->|Yes - MCQ/TF| N3[Calculate Score]
+        M3 -->|No - Essay/Short| O3[Pending Teacher Review]
+        
+        N3 -->|Update| P3[exam_attempts.total_score]
+        N3 -->|Check| Q3{Passing Grade?}
+        
+        Q3 -->|Yes| R3[Mark as Passed]
+        Q3 -->|No| S3[Mark as Failed]
+        
+        R3 --> T3[Update course_enrollments grade]
+        S3 --> T3
+        
+        T3 -->|Check| U3{All Course Exams Passed?}
+        U3 -->|Yes| V3[Generate Certificate]
+        U3 -->|No| W3[Continue Course]
+        
+        V3 -->|Create| X3[certificates table]
+        V3 -->|Send| Y3[Certificate Email]
+        
+        O3 -->|Notify| Z3[Teacher for Grading]
+        Z3 -->|Grade| N3
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 4. PAYMENT PROCESSING FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Payment Processing Flow"
+        A4[Student] -->|Initiate| B4{Payment Type}
+        
+        B4 -->|Course Fee| C4[Select Course]
+        B4 -->|Exam Fee| D4[Select Exam]
+        B4 -->|Other| E4[Select Service]
+        
+        C4 --> F4[Generate Invoice]
+        D4 --> F4
+        E4 --> F4
+        
+        F4 -->|Create| G4[invoices table]
+        G4 -->|Display| H4[Payment Page]
+        
+        H4 -->|Submit| I4{Payment Method}
+        
+        I4 -->|Online| J4[Payment Gateway API]
+        I4 -->|Cash/Bank| K4[Manual Processing]
+        
+        J4 -->|Process| L4{Gateway Response}
+        
+        L4 -->|Success| M4[Record Payment]
+        L4 -->|Failed| N4[Show Error + Retry]
+        
+        K4 -->|Manager Confirms| M4
+        
+        M4 -->|Create| O4[student_payments table]
+        O4 -->|Create| P4[accounting_transactions table]
+        
+        P4 -->|Update| Q4[students.total_fees_paid]
+        P4 -->|Update| R4[course_enrollments.payment_status]
+        P4 -->|Update| S4[invoices.payment_status]
+        
+        M4 -->|Generate| T4[Receipt PDF]
+        T4 -->|Send| U4[Receipt Email]
+        
+        M4 -->|If Course Payment| V4[Grant Course Access]
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 5. CERTIFICATE GENERATION FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Certificate Generation Flow"
+        A5[System/Manager] -->|Trigger| B5{Check Eligibility}
+        
+        B5 -->|Student Completed Course| C5[Get Student Data]
+        B5 -->|Manual Issuance| D5[Manager Input]
+        
+        C5 -->|Fetch| E5[student info, course info, grades]
+        D5 -->|Input| E5
+        
+        E5 -->|Generate| F5[Unique Certificate Code]
+        F5 -->|Load| G5[Certificate Template]
+        
+        G5 -->|Populate| H5[Template with Student Data]
+        H5 -->|Render| I5[Generate PDF]
+        
+        I5 -->|Upload| J5[File Storage]
+        J5 -->|Get URL| K5[certificate_file_url]
+        
+        K5 -->|Create Record| L5[certificates table]
+        L5 -->|Update| M5[students.certificates_earned++]
+        
+        L5 -->|Generate| N5[Verification URL]
+        N5 -->|Send| O5[Certificate Email to Student]
+        
+        L5 -->|Create| P5[Public Verification Page]
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 6. TEACHER SALARY PROCESSING FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Salary Processing Flow"
+        A6[System/Manager] -->|Monthly Trigger| B6[Get Active Teachers]
+        
+        B6 -->|For Each Teacher| C6[Calculate Salary]
+        
+        C6 -->|Base| D6[teachers.salary_amount]
+        C6 -->|Add| E6[Bonuses + Allowances]
+        C6 -->|Subtract| F6[Tax + Deductions]
+        
+        D6 --> G6[Calculate Net Salary]
+        E6 --> G6
+        F6 --> G6
+        
+        G6 -->|Create| H6[teacher_salaries table]
+        H6 -->|Create| I6[accounting_transactions table]
+        
+        I6 -->|Update| J6[Institute Expenses]
+        
+        H6 -->|Manager Review| K6{Approve?}
+        
+        K6 -->|Reject| L6[Adjust + Recalculate]
+        K6 -->|Approve| M6[Mark as Approved]
+        
+        M6 -->|Process| N6{Payment Method}
+        
+        N6 -->|Bank Transfer| O6[Generate Transfer File]
+        N6 -->|Cash| P6[Record Cash Payment]
+        
+        O6 --> Q6[Update payment_status='paid']
+        P6 --> Q6
+        
+        Q6 -->|Generate| R6[Salary Slip PDF]
+        R6 -->|Send| S6[Email to Teacher]
+        
+        L6 --> C6
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 7. PROMOTIONAL PAGE VISITOR FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Promotional Page Flow"
+        A7[Visitor] -->|Access| B7[promotional_pages]
+        
+        B7 -->|Log| C7[Increment page_views]
+        B7 -->|Display| D7[Page Content]
+        
+        D7 -->|Shows| E7[Featured Courses]
+        D7 -->|Shows| F7[Testimonials]
+        D7 -->|Shows| G7[Contact Form]
+        
+        E7 -->|Fetch from| H7[promotional_courses + courses]
+        F7 -->|Fetch from| I7[testimonials]
+        
+        G7 -->|Submit| J7[Contact Form]
+        J7 -->|Create| K7[contact_submissions table]
+        K7 -->|Notify| L7[Institute Manager]
+        
+        E7 -->|Click Course| M7{User Logged In?}
+        
+        M7 -->|No| N7[Registration Page]
+        M7 -->|Yes| O7[Course Details]
+        
+        O7 -->|Enroll| P7[Enrollment Flow]
+        
+        D7 -->|Subscribe Newsletter| Q7[newsletter_subscribers]
+        Q7 -->|Send| R7[Verification Email]
+    end
+```
+
+```mermaid
+%% ============================================================================
+%% 8. SUPER ADMIN PLATFORM MANAGEMENT FLOW
+%% ============================================================================
+
+graph TB
+    subgraph "Super Admin Management Flow"
+        A8[Super Admin] -->|Login| B8[Admin Dashboard]
+        
+        B8 -->|Create Institute| C8[institutes table]
+        C8 -->|Create| D8[First Manager Account]
+        D8 -->|Create in| E8[users + institute_managers]
+        
+        C8 -->|Set| F8[Subscription Plan]
+        F8 -->|Create| G8[institute_subscriptions]
+        
+        B8 -->|Manage Subscription| H8{Action}
+        
+        H8 -->|Renew| I8[Extend expiry_date]
+        H8 -->|Suspend| J8[Set status='suspended']
+        H8 -->|Cancel| K8[Set status='cancelled']
+        H8 -->|Upgrade/Downgrade| L8[Change plan + features]
+        
+        I8 -->|Create| M8[New subscription record]
+        J8 -->|Create| M8
+        K8 -->|Create| M8
+        L8 -->|Create| M8
+        
+        M8 -->|Update| N8[institutes.subscription_*]
+        
+        B8 -->|View Analytics| O8[Platform-wide Reports]
+        O8 -->|Aggregate| P8[All Institutes Data]
+        
+        B8 -->|Audit Logs| Q8[View audit_logs table]
+    end
+```

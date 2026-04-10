@@ -1,0 +1,1871 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_transactions {
+  id                                               String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id                                     String                @db.Uuid
+  transaction_type                                 transaction_type_enum
+  category                                         String                @db.VarChar(100)
+  subcategory                                      String?               @db.VarChar(100)
+  amount                                           Decimal               @db.Decimal(12, 2)
+  currency                                         String?               @default("USD") @db.VarChar(3)
+  description                                      String
+  notes                                            String?
+  reference_type                                   String?               @db.VarChar(50)
+  reference_id                                     String?               @db.Uuid
+  invoice_number                                   String?               @db.VarChar(100)
+  receipt_number                                   String?               @db.VarChar(100)
+  payment_method                                   String?               @db.VarChar(50)
+  payment_date                                     DateTime?             @db.Date
+  attachment_urls                                  String[]
+  transaction_date                                 DateTime              @db.Date
+  fiscal_year                                      Int?
+  fiscal_quarter                                   Int?
+  fiscal_month                                     Int?
+  approved                                         Boolean?              @default(false)
+  approved_by                                      String?               @db.Uuid
+  approved_at                                      DateTime?             @db.Timestamptz(6)
+  is_recurring                                     Boolean?              @default(false)
+  recurring_pattern                                String?               @db.VarChar(50)
+  created_at                                       DateTime?             @default(now()) @db.Timestamptz(6)
+  updated_at                                       DateTime?             @default(now()) @db.Timestamptz(6)
+  created_by                                       String?               @db.Uuid
+  users_accounting_transactions_approved_byTousers users?                @relation("accounting_transactions_approved_byTousers", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_accounting_transactions_created_byTousers  users?                @relation("accounting_transactions_created_byTousers", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                                       institutes            @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_payments                                 student_payments[]
+  teacher_salaries                                 teacher_salaries[]
+
+  @@index([category], map: "idx_transactions_category")
+  @@index([transaction_date], map: "idx_transactions_date")
+  @@index([fiscal_year, fiscal_quarter], map: "idx_transactions_fiscal")
+  @@index([institute_id], map: "idx_transactions_institute")
+  @@index([institute_id, transaction_date(sort: Desc), transaction_type], map: "idx_transactions_institute_date_type")
+  @@index([reference_type, reference_id], map: "idx_transactions_reference")
+  @@index([transaction_type], map: "idx_transactions_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model assignment_submissions {
+  id                   String                  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  assignment_id        String                  @db.Uuid
+  student_id           String                  @db.Uuid
+  submission_text      String?
+  submission_file_urls String[]
+  submission_number    Int?                    @default(1)
+  status               submission_status_enum? @default(submitted)
+  is_late              Boolean?                @default(false)
+  score                Decimal?                @db.Decimal(5, 2)
+  feedback             String?
+  graded_by            String?                 @db.Uuid
+  graded_at            DateTime?               @db.Timestamptz(6)
+  submitted_at         DateTime?               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime?               @default(now()) @db.Timestamptz(6)
+  assignments          assignments             @relation(fields: [assignment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teachers             teachers?               @relation(fields: [graded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students             students                @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([assignment_id], map: "idx_submissions_assignment")
+  @@index([submitted_at], map: "idx_submissions_date")
+  @@index([status], map: "idx_submissions_status")
+  @@index([student_id], map: "idx_submissions_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model assignments {
+  id                      String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  course_id               String                   @db.Uuid
+  title                   String                   @db.VarChar(255)
+  description             String?
+  instructions            String?
+  attachment_urls         String[]
+  max_score               Decimal                  @default(100.00) @db.Decimal(5, 2)
+  weight                  Decimal?                 @default(1.00) @db.Decimal(5, 2)
+  assigned_date           DateTime?                @default(now()) @db.Timestamptz(6)
+  due_date                DateTime                 @db.Timestamptz(6)
+  late_submission_allowed Boolean?                 @default(true)
+  late_penalty_percentage Decimal?                 @default(10.00) @db.Decimal(5, 2)
+  allow_resubmission      Boolean?                 @default(false)
+  max_submissions         Int?                     @default(1)
+  is_active               Boolean?                 @default(true)
+  created_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  created_by              String?                  @db.Uuid
+  assignment_submissions  assignment_submissions[]
+  courses                 courses                  @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                   users?                   @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  course_sessions         course_sessions[]
+
+  @@index([is_active], map: "idx_assignments_active")
+  @@index([course_id], map: "idx_assignments_course")
+  @@index([due_date], map: "idx_assignments_due")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model attendance {
+  id                                  String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  course_id                           String                 @db.Uuid
+  student_id                          String                 @db.Uuid
+  institute_id                        String                 @db.Uuid
+  attendance_date                     DateTime               @db.Date
+  session_number                      Int?
+  session_name                        String?                @db.VarChar(100)
+  status                              attendance_status_enum @default(present)
+  check_in_time                       DateTime?              @db.Time(6)
+  check_out_time                      DateTime?              @db.Time(6)
+  notes                               String?
+  excuse_reason                       String?
+  excuse_document_url                 String?
+  is_approved                         Boolean?
+  approved_by                         String?                @db.Uuid
+  approved_at                         DateTime?              @db.Timestamptz(6)
+  created_at                          DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at                          DateTime?              @default(now()) @db.Timestamptz(6)
+  marked_by                           String                 @db.Uuid
+  users_attendance_approved_byTousers users?                 @relation("attendance_approved_byTousers", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  courses                             courses                @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  institutes                          institutes             @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_attendance_marked_byTousers   users                  @relation("attendance_marked_byTousers", fields: [marked_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students                            students               @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([course_id, student_id, attendance_date, session_number])
+  @@index([course_id, attendance_date(sort: Desc)], map: "idx_attendance_course")
+  @@index([attendance_date], map: "idx_attendance_date")
+  @@index([institute_id], map: "idx_attendance_institute")
+  @@index([status], map: "idx_attendance_status")
+  @@index([student_id, attendance_date(sort: Desc)], map: "idx_attendance_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_logs {
+  id           String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id String?         @db.Uuid
+  user_id      String?         @db.Uuid
+  user_type    user_type_enum?
+  action       String          @db.VarChar(100)
+  entity_type  String          @db.VarChar(100)
+  entity_id    String?         @db.Uuid
+  old_values   Json?
+  new_values   Json?
+  ip_address   String?         @db.Inet
+  user_agent   String?
+  created_at   DateTime?       @default(now()) @db.Timestamptz(6)
+  institutes   institutes?     @relation(fields: [institute_id], references: [id], onUpdate: NoAction)
+
+  @@index([created_at], map: "idx_audit_logs_created")
+  @@index([entity_type, entity_id], map: "idx_audit_logs_entity")
+  @@index([institute_id], map: "idx_audit_logs_institute")
+  @@index([user_id], map: "idx_audit_logs_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model blog_posts {
+  id                 String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id       String     @db.Uuid
+  title              String     @db.VarChar(255)
+  slug               String     @db.VarChar(200)
+  excerpt            String?
+  content            String
+  featured_image_url String?
+  category           String?    @db.VarChar(100)
+  tags               String[]
+  meta_description   String?
+  meta_keywords      String[]
+  author_id          String?    @db.Uuid
+  author_name        String?    @db.VarChar(255)
+  view_count         Int?       @default(0)
+  like_count         Int?       @default(0)
+  comment_count      Int?       @default(0)
+  status             String?    @default("draft") @db.VarChar(20)
+  is_featured        Boolean?   @default(false)
+  created_at         DateTime?  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?  @default(now()) @db.Timestamptz(6)
+  published_at       DateTime?  @db.Timestamptz(6)
+  users              users?     @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes         institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([institute_id, slug])
+  @@index([author_id], map: "idx_blog_posts_author")
+  @@index([institute_id], map: "idx_blog_posts_institute")
+  @@index([published_at], map: "idx_blog_posts_published")
+  @@index([slug], map: "idx_blog_posts_slug")
+  @@index([status], map: "idx_blog_posts_status")
+  @@index([tags], map: "idx_blog_tags", type: Gin)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model budgets {
+  id                               String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id                     String     @db.Uuid
+  fiscal_year                      Int
+  fiscal_quarter                   Int?
+  total_budget                     Decimal    @db.Decimal(12, 2)
+  allocated_budget                 Decimal?   @default(0.00) @db.Decimal(12, 2)
+  spent_amount                     Decimal?   @default(0.00) @db.Decimal(12, 2)
+  category_budgets                 Json?
+  is_approved                      Boolean?   @default(false)
+  approved_by                      String?    @db.Uuid
+  approved_at                      DateTime?  @db.Timestamptz(6)
+  created_at                       DateTime?  @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime?  @default(now()) @db.Timestamptz(6)
+  created_by                       String?    @db.Uuid
+  users_budgets_approved_byTousers users?     @relation("budgets_approved_byTousers", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_budgets_created_byTousers  users?     @relation("budgets_created_byTousers", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                       institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([institute_id, fiscal_year, fiscal_quarter])
+  @@index([institute_id], map: "idx_budgets_institute")
+  @@index([fiscal_year, fiscal_quarter], map: "idx_budgets_period")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model certificates {
+  id                   String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id         String     @db.Uuid
+  student_id           String     @db.Uuid
+  course_id            String?    @db.Uuid
+  certificate_code     String     @unique @db.VarChar(100)
+  title                String     @db.VarChar(255)
+  description          String?
+  template_id          String?    @db.VarChar(100)
+  template_data        Json?
+  certificate_file_url String?
+  issue_date           DateTime   @db.Date
+  expiry_date          DateTime?  @db.Date
+  verified             Boolean?   @default(true)
+  verification_url     String?
+  final_grade          Decimal?   @db.Decimal(5, 2)
+  honors               String?    @db.VarChar(50)
+  is_active            Boolean?   @default(true)
+  revoked              Boolean?   @default(false)
+  revoked_reason       String?
+  revoked_at           DateTime?  @db.Timestamptz(6)
+  created_at           DateTime?  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime?  @default(now()) @db.Timestamptz(6)
+  issued_by            String?    @db.Uuid
+  courses              courses?   @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  institutes           institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                users?     @relation(fields: [issued_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students             students   @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([certificate_code], map: "idx_certificates_code")
+  @@index([course_id], map: "idx_certificates_course")
+  @@index([issue_date], map: "idx_certificates_date")
+  @@index([institute_id], map: "idx_certificates_institute")
+  @@index([student_id], map: "idx_certificates_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model contact_submissions {
+  id                  String             @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id        String             @db.Uuid
+  promotional_page_id String?            @db.Uuid
+  full_name           String             @db.VarChar(255)
+  email               String             @db.VarChar(255)
+  phone               String?            @db.VarChar(50)
+  subject             String?            @db.VarChar(255)
+  message             String
+  form_data           Json?
+  utm_source          String?            @db.VarChar(100)
+  utm_medium          String?            @db.VarChar(100)
+  utm_campaign        String?            @db.VarChar(100)
+  referrer_url        String?
+  status              String?            @default("new") @db.VarChar(20)
+  is_read             Boolean?           @default(false)
+  assigned_to         String?            @db.Uuid
+  notes               String?
+  created_at          DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime?          @default(now()) @db.Timestamptz(6)
+  responded_at        DateTime?          @db.Timestamptz(6)
+  users               users?             @relation(fields: [assigned_to], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes          institutes         @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promotional_pages   promotional_pages? @relation(fields: [promotional_page_id], references: [id], onUpdate: NoAction)
+
+  @@index([created_at], map: "idx_contact_submissions_created")
+  @@index([email], map: "idx_contact_submissions_email")
+  @@index([institute_id], map: "idx_contact_submissions_institute")
+  @@index([promotional_page_id], map: "idx_contact_submissions_page")
+  @@index([status], map: "idx_contact_submissions_status")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model course_enrollments {
+  id                    String                  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  student_id            String                  @db.Uuid
+  course_id             String                  @db.Uuid
+  enrollment_date       DateTime?               @default(now()) @db.Timestamptz(6)
+  enrollment_status     enrollment_status_enum? @default(enrolled)
+  progress_percentage   Decimal?                @default(0.00) @db.Decimal(5, 2)
+  last_accessed         DateTime?               @db.Timestamptz(6)
+  completion_date       DateTime?               @db.Timestamptz(6)
+  current_grade         Decimal?                @db.Decimal(5, 2)
+  final_grade           Decimal?                @db.Decimal(5, 2)
+  letter_grade          String?                 @db.VarChar(2)
+  passed                Boolean?
+  attendance_percentage Decimal?                @db.Decimal(5, 2)
+  total_classes         Int?                    @default(0)
+  classes_attended      Int?                    @default(0)
+  payment_status        payment_status_enum?    @default(pending)
+  amount_paid           Decimal?                @default(0.00) @db.Decimal(10, 2)
+  amount_due            Decimal?                @db.Decimal(10, 2)
+  student_feedback      String?
+  student_rating        Decimal?                @db.Decimal(3, 2)
+  created_at            DateTime?               @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime?               @default(now()) @db.Timestamptz(6)
+  dropped_at            DateTime?               @db.Timestamptz(6)
+  courses               courses                 @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students              students                @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([student_id, course_id])
+  @@index([course_id], map: "idx_enrollments_course")
+  @@index([payment_status], map: "idx_enrollments_payment")
+  @@index([enrollment_status], map: "idx_enrollments_status")
+  @@index([student_id], map: "idx_enrollments_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model course_materials {
+  id                     String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  course_id              String                 @db.Uuid
+  title                  String                 @db.VarChar(255)
+  description            String?
+  material_type          material_type_enum
+  file_url               String
+  file_name              String?                @db.VarChar(255)
+  file_size_bytes        BigInt?
+  mime_type              String?                @db.VarChar(100)
+  module_name            String?                @db.VarChar(255)
+  lesson_number          Int?
+  order_index            Int?                   @default(0)
+  is_downloadable        Boolean?               @default(true)
+  is_preview             Boolean?               @default(false)
+  requires_completion_of String?                @db.Uuid
+  duration_minutes       Int?
+  page_count             Int?
+  download_count         Int?                   @default(0)
+  view_count             Int?                   @default(0)
+  is_active              Boolean?               @default(true)
+  created_at             DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime?              @default(now()) @db.Timestamptz(6)
+  uploaded_by            String?                @db.Uuid
+  courses                courses                @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course_materials       course_materials?      @relation("course_materialsTocourse_materials", fields: [requires_completion_of], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_course_materials course_materials[]     @relation("course_materialsTocourse_materials")
+  users                  users?                 @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  material_access_logs   material_access_logs[]
+
+  @@index([course_id], map: "idx_materials_course")
+  @@index([module_name], map: "idx_materials_module")
+  @@index([order_index], map: "idx_materials_order")
+  @@index([material_type], map: "idx_materials_type")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model course_sessions {
+  id                                        String                         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  course_id                                 String                         @db.Uuid
+  institute_id                              String                         @db.Uuid
+  session_number                            Int
+  title                                     String                         @db.VarChar(255)
+  description                               String?
+  topics                                    String[]
+  session_type                              session_type_enum              @default(physical)
+  location_name                             String?                        @db.VarChar(255)
+  location_address                          String?
+  building                                  String?                        @db.VarChar(100)
+  room_number                               String?                        @db.VarChar(50)
+  floor                                     String?                        @db.VarChar(20)
+  capacity                                  Int?
+  meeting_url                               String?
+  meeting_id                                String?                        @db.VarChar(100)
+  meeting_password                          String?                        @db.VarChar(100)
+  meeting_platform                          String?                        @db.VarChar(50)
+  dial_in_numbers                           String[]
+  recording_enabled                         Boolean?                       @default(false)
+  recording_url                             String?
+  recording_password                        String?                        @db.VarChar(100)
+  scheduled_date                            DateTime                       @db.Date
+  start_time                                DateTime                       @db.Time(6)
+  end_time                                  DateTime                       @db.Time(6)
+  duration_minutes                          Int?
+  timezone                                  String?                        @default("UTC") @db.VarChar(50)
+  instructor_id                             String?                        @db.Uuid
+  co_instructors                            String[]                       @db.Uuid
+  guest_speakers                            Json?
+  materials_urls                            String[]
+  homework_assignment_id                    String?                        @db.Uuid
+  attendance_required                       Boolean?                       @default(true)
+  attendance_tracking_method                String?                        @db.VarChar(50)
+  late_arrival_threshold_minutes            Int?                           @default(15)
+  break_times                               Json?
+  status                                    session_status_enum?           @default(scheduled)
+  is_mandatory                              Boolean?                       @default(true)
+  is_recorded                               Boolean?                       @default(false)
+  reminder_sent                             Boolean?                       @default(false)
+  reminder_sent_at                          DateTime?                      @db.Timestamptz(6)
+  cancelled_reason                          String?
+  cancelled_by                              String?                        @db.Uuid
+  cancelled_at                              DateTime?                      @db.Timestamptz(6)
+  original_date                             DateTime?                      @db.Date
+  original_start_time                       DateTime?                      @db.Time(6)
+  postponed_reason                          String?
+  attendees_count                           Int?                           @default(0)
+  absentees_count                           Int?                           @default(0)
+  late_count                                Int?                           @default(0)
+  instructor_notes                          String?
+  public_notes                              String?
+  metadata                                  Json?                          @default("{}")
+  created_at                                DateTime?                      @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime?                      @default(now()) @db.Timestamptz(6)
+  created_by                                String?                        @db.Uuid
+  users_course_sessions_cancelled_byTousers users?                         @relation("course_sessions_cancelled_byTousers", fields: [cancelled_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  courses                                   courses                        @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_course_sessions_created_byTousers   users?                         @relation("course_sessions_created_byTousers", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assignments                               assignments?                   @relation(fields: [homework_assignment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                                institutes                     @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teachers                                  teachers?                      @relation(fields: [instructor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  session_requirements                      session_requirements[]
+  student_session_preparations              student_session_preparations[]
+
+  @@unique([course_id, session_number])
+  @@index([course_id, scheduled_date], map: "idx_sessions_course")
+  @@index([scheduled_date, start_time], map: "idx_sessions_date")
+  @@index([institute_id], map: "idx_sessions_institute")
+  @@index([instructor_id], map: "idx_sessions_instructor")
+  @@index([status], map: "idx_sessions_status")
+  @@index([session_type], map: "idx_sessions_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model courses {
+  id                          String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id                String                 @db.Uuid
+  title                       String                 @db.VarChar(255)
+  code                        String?                @db.VarChar(50)
+  description                 String?
+  objectives                  String[]
+  prerequisites               String[]
+  course_type                 course_type_enum?      @default(regular)
+  category                    String?                @db.VarChar(100)
+  tags                        String[]
+  teacher_id                  String?                @db.Uuid
+  co_teachers                 String[]               @db.Uuid
+  start_date                  DateTime?              @db.Date
+  end_date                    DateTime?              @db.Date
+  duration_weeks              Int?
+  schedule_json               Json?
+  min_students                Int?                   @default(5)
+  max_students                Int?                   @default(30)
+  current_enrollment          Int?                   @default(0)
+  price                       Decimal?               @default(0.00) @db.Decimal(10, 2)
+  currency                    String?                @default("USD") @db.VarChar(3)
+  is_free                     Boolean?               @default(false)
+  syllabus_url                String?
+  thumbnail_url               String?
+  cover_image_url             String?
+  allow_late_enrollment       Boolean?               @default(true)
+  late_enrollment_cutoff_days Int?                   @default(7)
+  certificate_on_completion   Boolean?               @default(true)
+  passing_grade               Decimal?               @default(50.00) @db.Decimal(5, 2)
+  status                      course_status_enum?    @default(draft)
+  is_featured                 Boolean?               @default(false)
+  is_visible                  Boolean?               @default(true)
+  view_count                  Int?                   @default(0)
+  enrollment_count            Int?                   @default(0)
+  completion_rate             Decimal?               @default(0.00) @db.Decimal(5, 2)
+  average_rating              Decimal?               @default(0.00) @db.Decimal(3, 2)
+  created_at                  DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime?              @default(now()) @db.Timestamptz(6)
+  published_at                DateTime?              @db.Timestamptz(6)
+  created_by                  String?                @db.Uuid
+  assignments                 assignments[]
+  attendance                  attendance[]
+  certificates                certificates[]
+  course_enrollments          course_enrollments[]
+  course_materials            course_materials[]
+  course_sessions             course_sessions[]
+  users                       users?                 @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                  institutes             @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teachers                    teachers?              @relation(fields: [teacher_id], references: [id], onUpdate: NoAction)
+  exams                       exams[]
+  messages                    messages[]
+  promotional_courses         promotional_courses[]
+  session_requirements        session_requirements[]
+  student_payments            student_payments[]
+  testimonials                testimonials[]
+
+  @@index([start_date, end_date], map: "idx_courses_dates")
+  @@index([is_featured], map: "idx_courses_featured")
+  @@index([institute_id], map: "idx_courses_institute")
+  @@index([status], map: "idx_courses_status")
+  @@index([tags], map: "idx_courses_tags", type: Gin)
+  @@index([teacher_id], map: "idx_courses_teacher")
+  @@index([course_type], map: "idx_courses_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model email_queue {
+  id                     String             @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  recipient_email        String             @db.VarChar(255)
+  recipient_name         String?            @db.VarChar(255)
+  recipient_user_id      String?            @db.Uuid
+  subject                String             @db.VarChar(255)
+  body_html              String?
+  body_text              String?
+  template_name          String?            @db.VarChar(100)
+  template_data          Json?              @default("{}")
+  attachment_urls        String[]
+  from_email             String?            @db.VarChar(255)
+  from_name              String?            @db.VarChar(255)
+  reply_to_email         String?            @db.VarChar(255)
+  status                 email_status_enum? @default(pending)
+  attempts               Int?               @default(0)
+  max_attempts           Int?               @default(3)
+  scheduled_for          DateTime?          @default(now()) @db.Timestamptz(6)
+  sent_at                DateTime?          @db.Timestamptz(6)
+  error_message          String?
+  last_attempt_at        DateTime?          @db.Timestamptz(6)
+  email_service_provider String?            @db.VarChar(50)
+  external_message_id    String?            @db.VarChar(255)
+  priority               Int?               @default(5)
+  metadata               Json?              @default("{}")
+  created_at             DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime?          @default(now()) @db.Timestamptz(6)
+  users                  users?             @relation(fields: [recipient_user_id], references: [id], onUpdate: NoAction)
+
+  @@index([recipient_email], map: "idx_email_queue_recipient")
+  @@index([status, scheduled_for], map: "idx_email_queue_status")
+  @@index([recipient_user_id], map: "idx_email_queue_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model exam_answers {
+  id                 String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  attempt_id         String         @db.Uuid
+  question_id        String         @db.Uuid
+  answer_text        String?
+  selected_option_id String?        @db.VarChar(10)
+  answer_data        Json?
+  is_correct         Boolean?
+  points_awarded     Decimal?       @default(0.00) @db.Decimal(5, 2)
+  auto_graded        Boolean?       @default(false)
+  feedback           String?
+  answered_at        DateTime?      @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?      @default(now()) @db.Timestamptz(6)
+  exam_attempts      exam_attempts  @relation(fields: [attempt_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  exam_questions     exam_questions @relation(fields: [question_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([attempt_id, question_id], map: "idx_answers_unique")
+  @@index([attempt_id], map: "idx_answers_attempt")
+  @@index([question_id], map: "idx_answers_question")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model exam_attempts {
+  id                 String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  exam_id            String               @db.Uuid
+  student_id         String               @db.Uuid
+  attempt_number     Int                  @default(1)
+  start_time         DateTime?            @default(now()) @db.Timestamptz(6)
+  end_time           DateTime?            @db.Timestamptz(6)
+  duration_seconds   Int?
+  total_score        Decimal?             @default(0.00) @db.Decimal(6, 2)
+  percentage         Decimal?             @default(0.00) @db.Decimal(5, 2)
+  passed             Boolean?
+  selected_questions String[]             @db.Uuid
+  status             attempt_status_enum? @default(in_progress)
+  ip_address         String?              @db.Inet
+  user_agent         String?
+  proctoring_data    Json?
+  is_late            Boolean?             @default(false)
+  flagged_for_review Boolean?             @default(false)
+  flag_reason        String?
+  created_at         DateTime?            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?            @default(now()) @db.Timestamptz(6)
+  submitted_at       DateTime?            @db.Timestamptz(6)
+  graded_at          DateTime?            @db.Timestamptz(6)
+  graded_by          String?              @db.Uuid
+  exam_answers       exam_answers[]
+  exams              exams                @relation(fields: [exam_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users              users?               @relation(fields: [graded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students           students             @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([exam_id, student_id, attempt_number], map: "idx_attempts_unique")
+  @@index([start_time], map: "idx_attempts_date")
+  @@index([exam_id], map: "idx_attempts_exam")
+  @@index([status], map: "idx_attempts_status")
+  @@index([student_id], map: "idx_attempts_student")
+  @@index([student_id, exam_id, status], map: "idx_attempts_student_exam_status")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model exam_questions {
+  id             String             @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  exam_id        String             @db.Uuid
+  question_text  String
+  question_type  question_type_enum
+  points         Decimal            @default(1.00) @db.Decimal(5, 2)
+  order_index    Int?               @default(0)
+  options        Json?
+  correct_answer String?
+  answer_key     Json?
+  case_sensitive Boolean?           @default(false)
+  partial_credit Boolean?           @default(false)
+  image_url      String?
+  video_url      String?
+  explanation    String?
+  is_active      Boolean?           @default(true)
+  created_at     DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?          @default(now()) @db.Timestamptz(6)
+  exam_answers   exam_answers[]
+  exams          exams              @relation(fields: [exam_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([exam_id], map: "idx_questions_exam")
+  @@index([order_index], map: "idx_questions_order")
+  @@index([question_type], map: "idx_questions_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model exams {
+  id                       String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  course_id                String            @db.Uuid
+  institute_id             String            @db.Uuid
+  title                    String            @db.VarChar(255)
+  description              String?
+  instructions             String?
+  exam_type                exam_type_enum?   @default(quiz)
+  available_from           DateTime?         @db.Timestamptz(6)
+  available_until          DateTime?         @db.Timestamptz(6)
+  exam_date                DateTime?         @db.Timestamptz(6)
+  duration_minutes         Int               @default(60)
+  total_marks              Decimal           @default(100.00) @db.Decimal(6, 2)
+  passing_marks            Decimal           @default(50.00) @db.Decimal(6, 2)
+  weight_in_course         Decimal?          @default(1.00) @db.Decimal(5, 2)
+  max_attempts             Int?              @default(1)
+  allow_review             Boolean?          @default(true)
+  show_correct_answers     Boolean?          @default(false)
+  show_score_immediately   Boolean?          @default(true)
+  randomize_questions      Boolean?          @default(false)
+  randomize_answers        Boolean?          @default(false)
+  questions_per_attempt    Int?
+  require_webcam           Boolean?          @default(false)
+  require_lockdown_browser Boolean?          @default(false)
+  enable_auto_submit       Boolean?          @default(true)
+  status                   exam_status_enum? @default(draft)
+  is_active                Boolean?          @default(true)
+  created_at               DateTime?         @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime?         @default(now()) @db.Timestamptz(6)
+  published_at             DateTime?         @db.Timestamptz(6)
+  created_by               String?           @db.Uuid
+  exam_attempts            exam_attempts[]
+  exam_questions           exam_questions[]
+  courses                  courses           @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                    users?            @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes               institutes        @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([available_from, available_until], map: "idx_exams_available")
+  @@index([course_id], map: "idx_exams_course")
+  @@index([exam_date], map: "idx_exams_date")
+  @@index([institute_id], map: "idx_exams_institute")
+  @@index([status], map: "idx_exams_status")
+  @@index([exam_type], map: "idx_exams_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model expense_categories {
+  id             String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id   String                 @db.Uuid
+  name           String                 @db.VarChar(100)
+  description    String?
+  category_type  expense_category_enum?
+  monthly_budget Decimal?               @db.Decimal(10, 2)
+  annual_budget  Decimal?               @db.Decimal(10, 2)
+  is_active      Boolean?               @default(true)
+  created_at     DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?              @default(now()) @db.Timestamptz(6)
+  created_by     String?                @db.Uuid
+  users          users?                 @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes     institutes             @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([institute_id, name])
+  @@index([is_active], map: "idx_expense_categories_active")
+  @@index([institute_id], map: "idx_expense_categories_institute")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model file_uploads {
+  id                                    String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id                          String?     @db.Uuid
+  uploaded_by                           String      @db.Uuid
+  file_name                             String      @db.VarChar(255)
+  original_file_name                    String?     @db.VarChar(255)
+  file_size_bytes                       BigInt
+  mime_type                             String?     @db.VarChar(100)
+  file_extension                        String?     @db.VarChar(10)
+  file_url                              String
+  storage_path                          String?
+  storage_provider                      String?     @db.VarChar(50)
+  bucket_name                           String?     @db.VarChar(100)
+  entity_type                           String?     @db.VarChar(50)
+  entity_id                             String?     @db.Uuid
+  width                                 Int?
+  height                                Int?
+  duration_seconds                      Int?
+  is_public                             Boolean?    @default(false)
+  access_level                          String?     @db.VarChar(50)
+  download_count                        Int?        @default(0)
+  last_accessed_at                      DateTime?   @db.Timestamptz(6)
+  is_processed                          Boolean?    @default(false)
+  processing_status                     String?     @db.VarChar(50)
+  processing_error                      String?
+  is_scanned                            Boolean?    @default(false)
+  scan_result                           String?     @db.VarChar(50)
+  scan_date                             DateTime?   @db.Timestamptz(6)
+  deleted_at                            DateTime?   @db.Timestamptz(6)
+  deleted_by                            String?     @db.Uuid
+  created_at                            DateTime?   @default(now()) @db.Timestamptz(6)
+  updated_at                            DateTime?   @default(now()) @db.Timestamptz(6)
+  users_file_uploads_deleted_byTousers  users?      @relation("file_uploads_deleted_byTousers", fields: [deleted_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                            institutes? @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_file_uploads_uploaded_byTousers users       @relation("file_uploads_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_file_uploads_created")
+  @@index([entity_type, entity_id], map: "idx_file_uploads_entity")
+  @@index([institute_id], map: "idx_file_uploads_institute")
+  @@index([uploaded_by], map: "idx_file_uploads_uploader")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model institute_managers {
+  id                                          String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                                     String     @db.Uuid
+  institute_id                                String     @db.Uuid
+  role                                        String?    @default("manager") @db.VarChar(50)
+  permissions                                 Json?      @default("{}")
+  is_primary                                  Boolean?   @default(false)
+  is_active                                   Boolean?   @default(true)
+  assigned_at                                 DateTime?  @default(now()) @db.Timestamptz(6)
+  assigned_by                                 String?    @db.Uuid
+  removed_at                                  DateTime?  @db.Timestamptz(6)
+  removed_by                                  String?    @db.Uuid
+  users_institute_managers_assigned_byTousers users?     @relation("institute_managers_assigned_byTousers", fields: [assigned_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                                  institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_institute_managers_removed_byTousers  users?     @relation("institute_managers_removed_byTousers", fields: [removed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_institute_managers_user_idTousers     users      @relation("institute_managers_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, institute_id])
+  @@index([is_active], map: "idx_managers_active")
+  @@index([institute_id], map: "idx_managers_institute")
+  @@index([user_id], map: "idx_managers_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model institute_subscriptions {
+  id             String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id   String                   @db.Uuid
+  plan           subscription_plan_enum
+  status         subscription_status_enum
+  start_date     DateTime                 @db.Timestamptz(6)
+  end_date       DateTime                 @db.Timestamptz(6)
+  price_amount   Decimal                  @db.Decimal(10, 2)
+  currency       String?                  @default("USD") @db.VarChar(3)
+  billing_cycle  String?                  @default("monthly") @db.VarChar(20)
+  payment_status String?                  @default("pending") @db.VarChar(20)
+  payment_method String?                  @db.VarChar(50)
+  transaction_id String?                  @db.VarChar(255)
+  payment_date   DateTime?                @db.Timestamptz(6)
+  features_json  Json?                    @default("{}")
+  auto_renew     Boolean?                 @default(true)
+  created_at     DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?                @default(now()) @db.Timestamptz(6)
+  created_by     String?                  @db.Uuid
+  super_admins   super_admins?            @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes     institutes               @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([start_date, end_date], map: "idx_subscriptions_dates")
+  @@index([institute_id], map: "idx_subscriptions_institute")
+  @@index([payment_status], map: "idx_subscriptions_payment")
+  @@index([status], map: "idx_subscriptions_status")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model institutes {
+  id                         String                       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name                       String                       @db.VarChar(255)
+  slug                       String                       @unique @db.VarChar(100)
+  subscription_status        subscription_status_enum?    @default(trial)
+  subscription_plan          subscription_plan_enum?      @default(basic)
+  subscription_start_date    DateTime?                    @db.Timestamptz(6)
+  subscription_expiry_date   DateTime?                    @db.Timestamptz(6)
+  logo_url                   String?
+  primary_color              String?                      @default("#1976d2") @db.VarChar(7)
+  secondary_color            String?                      @default("#dc004e") @db.VarChar(7)
+  branding_config            Json?                        @default("{}")
+  email                      String?                      @db.VarChar(255)
+  phone                      String?                      @db.VarChar(50)
+  address                    String?
+  city                       String?                      @db.VarChar(100)
+  country                    String?                      @db.VarChar(100)
+  website_url                String?
+  timezone                   String?                      @default("UTC") @db.VarChar(50)
+  locale                     String?                      @default("en") @db.VarChar(10)
+  max_students               Int?                         @default(100)
+  max_teachers               Int?                         @default(10)
+  is_active                  Boolean?                     @default(true)
+  is_verified                Boolean?                     @default(false)
+  created_at                 DateTime?                    @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime?                    @default(now()) @db.Timestamptz(6)
+  created_by                 String?                      @db.Uuid
+  accounting_transactions    accounting_transactions[]
+  attendance                 attendance[]
+  audit_logs                 audit_logs[]
+  blog_posts                 blog_posts[]
+  budgets                    budgets[]
+  certificates               certificates[]
+  contact_submissions        contact_submissions[]
+  course_sessions            course_sessions[]
+  courses                    courses[]
+  exams                      exams[]
+  expense_categories         expense_categories[]
+  file_uploads               file_uploads[]
+  institute_managers         institute_managers[]
+  institute_subscriptions    institute_subscriptions[]
+  super_admins               super_admins?                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoices                   invoices[]
+  messages                   messages[]
+  newsletter_subscribers     newsletter_subscribers[]
+  notifications              notifications[]
+  promotional_pages          promotional_pages[]
+  resource_library           resource_library[]
+  student_payments           student_payments[]
+  student_registration_forms student_registration_forms[]
+  students                   students[]
+  teacher_salaries           teacher_salaries[]
+  teachers                   teachers[]
+  testimonials               testimonials[]
+
+  @@index([is_active], map: "idx_institutes_active")
+  @@index([branding_config], map: "idx_institutes_branding", type: Gin)
+  @@index([subscription_expiry_date], map: "idx_institutes_expiry")
+  @@index([slug], map: "idx_institutes_slug")
+  @@index([subscription_status], map: "idx_institutes_status")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invoices {
+  id              String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id    String     @db.Uuid
+  invoice_number  String     @unique @db.VarChar(100)
+  invoice_date    DateTime   @db.Date
+  due_date        DateTime   @db.Date
+  student_id      String?    @db.Uuid
+  billing_name    String     @db.VarChar(255)
+  billing_email   String?    @db.VarChar(255)
+  billing_address String?
+  line_items      Json
+  subtotal        Decimal    @db.Decimal(10, 2)
+  tax_rate        Decimal?   @default(0.00) @db.Decimal(5, 2)
+  tax_amount      Decimal?   @default(0.00) @db.Decimal(10, 2)
+  discount_amount Decimal?   @default(0.00) @db.Decimal(10, 2)
+  total_amount    Decimal    @db.Decimal(10, 2)
+  amount_paid     Decimal?   @default(0.00) @db.Decimal(10, 2)
+  amount_due      Decimal?   @db.Decimal(10, 2)
+  payment_status  String?    @default("unpaid") @db.VarChar(20)
+  notes           String?
+  terms           String?
+  invoice_pdf_url String?
+  is_sent         Boolean?   @default(false)
+  sent_at         DateTime?  @db.Timestamptz(6)
+  created_at      DateTime?  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime?  @default(now()) @db.Timestamptz(6)
+  created_by      String?    @db.Uuid
+  users           users?     @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes      institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students        students?  @relation(fields: [student_id], references: [id], onUpdate: NoAction)
+
+  @@index([invoice_date], map: "idx_invoices_date")
+  @@index([institute_id], map: "idx_invoices_institute")
+  @@index([invoice_number], map: "idx_invoices_number")
+  @@index([payment_status], map: "idx_invoices_status")
+  @@index([student_id], map: "idx_invoices_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model material_access_logs {
+  id               String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  material_id      String           @db.Uuid
+  student_id       String           @db.Uuid
+  action           String           @db.VarChar(50)
+  duration_seconds Int?
+  completed        Boolean?         @default(false)
+  accessed_at      DateTime?        @default(now()) @db.Timestamptz(6)
+  course_materials course_materials @relation(fields: [material_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students         students         @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([accessed_at], map: "idx_material_access_date")
+  @@index([material_id], map: "idx_material_access_material")
+  @@index([student_id], map: "idx_material_access_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model messages {
+  id                                 String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sender_id                          String               @db.Uuid
+  recipient_id                       String               @db.Uuid
+  institute_id                       String               @db.Uuid
+  course_id                          String?              @db.Uuid
+  parent_message_id                  String?              @db.Uuid
+  subject                            String?              @db.VarChar(255)
+  content                            String
+  attachment_urls                    String[]
+  status                             message_status_enum? @default(sent)
+  is_read                            Boolean?             @default(false)
+  read_at                            DateTime?            @db.Timestamptz(6)
+  is_starred                         Boolean?             @default(false)
+  is_archived                        Boolean?             @default(false)
+  is_deleted_by_sender               Boolean?             @default(false)
+  is_deleted_by_recipient            Boolean?             @default(false)
+  created_at                         DateTime?            @default(now()) @db.Timestamptz(6)
+  updated_at                         DateTime?            @default(now()) @db.Timestamptz(6)
+  courses                            courses?             @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  institutes                         institutes           @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  messages                           messages?            @relation("messagesTomessages", fields: [parent_message_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_messages                     messages[]           @relation("messagesTomessages")
+  users_messages_recipient_idTousers users                @relation("messages_recipient_idTousers", fields: [recipient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_messages_sender_idTousers    users                @relation("messages_sender_idTousers", fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([course_id], map: "idx_messages_course")
+  @@index([institute_id], map: "idx_messages_institute")
+  @@index([recipient_id, created_at(sort: Desc)], map: "idx_messages_recipient")
+  @@index([sender_id, created_at(sort: Desc)], map: "idx_messages_sender")
+  @@index([parent_message_id], map: "idx_messages_thread")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model newsletter_subscribers {
+  id                 String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id       String     @db.Uuid
+  email              String     @db.VarChar(255)
+  full_name          String?    @db.VarChar(255)
+  interests          String[]
+  is_subscribed      Boolean?   @default(true)
+  is_verified        Boolean?   @default(false)
+  verification_token String?    @db.VarChar(255)
+  source             String?    @db.VarChar(100)
+  subscribed_at      DateTime?  @default(now()) @db.Timestamptz(6)
+  unsubscribed_at    DateTime?  @db.Timestamptz(6)
+  verified_at        DateTime?  @db.Timestamptz(6)
+  institutes         institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([institute_id, email])
+  @@index([email], map: "idx_newsletter_email")
+  @@index([institute_id], map: "idx_newsletter_institute")
+  @@index([is_subscribed], map: "idx_newsletter_subscribed")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notifications {
+  id           String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id      String                 @db.Uuid
+  institute_id String?                @db.Uuid
+  type         notification_type_enum
+  title        String                 @db.VarChar(255)
+  message      String
+  action_url   String?
+  action_text  String?                @db.VarChar(100)
+  entity_type  String?                @db.VarChar(50)
+  entity_id    String?                @db.Uuid
+  is_read      Boolean?               @default(false)
+  read_at      DateTime?              @db.Timestamptz(6)
+  is_archived  Boolean?               @default(false)
+  priority     Int?                   @default(0)
+  expires_at   DateTime?              @db.Timestamptz(6)
+  metadata     Json?                  @default("{}")
+  created_at   DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime?              @default(now()) @db.Timestamptz(6)
+  institutes   institutes?            @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users                  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([entity_type, entity_id], map: "idx_notifications_entity")
+  @@index([user_id, priority(sort: Desc), created_at(sort: Desc)], map: "idx_notifications_priority")
+  @@index([type], map: "idx_notifications_type")
+  @@index([user_id, created_at(sort: Desc)], map: "idx_notifications_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model promotional_courses {
+  id                  String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  promotional_page_id String            @db.Uuid
+  course_id           String            @db.Uuid
+  highlight_text      String?
+  custom_description  String?
+  display_order       Int?              @default(0)
+  is_featured         Boolean?          @default(false)
+  is_active           Boolean?          @default(true)
+  created_at          DateTime?         @default(now()) @db.Timestamptz(6)
+  added_by            String?           @db.Uuid
+  users               users?            @relation(fields: [added_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  courses             courses           @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promotional_pages   promotional_pages @relation(fields: [promotional_page_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([promotional_page_id, course_id])
+  @@index([course_id], map: "idx_promo_courses_course")
+  @@index([is_featured], map: "idx_promo_courses_featured")
+  @@index([promotional_page_id], map: "idx_promo_courses_page")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model promotional_pages {
+  id                  String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id        String                @db.Uuid
+  slug                String                @unique @db.VarChar(150)
+  page_title          String                @db.VarChar(255)
+  meta_description    String?
+  meta_keywords       String[]
+  hero_title          String?               @db.VarChar(255)
+  hero_subtitle       String?
+  hero_image_url      String?
+  hero_video_url      String?
+  call_to_action_text String?               @db.VarChar(100)
+  call_to_action_url  String?
+  about_section_html  String?
+  features_json       Json?
+  testimonials_json   Json?
+  custom_css          String?
+  custom_js           String?
+  theme_config        Json?
+  og_image_url        String?
+  og_title            String?               @db.VarChar(255)
+  og_description      String?
+  show_courses        Boolean?              @default(true)
+  show_teachers       Boolean?              @default(true)
+  show_testimonials   Boolean?              @default(true)
+  show_contact_form   Boolean?              @default(true)
+  page_views          Int?                  @default(0)
+  unique_visits       Int?                  @default(0)
+  conversion_rate     Decimal?              @default(0.00) @db.Decimal(5, 2)
+  is_published        Boolean?              @default(false)
+  is_default          Boolean?              @default(false)
+  created_at          DateTime?             @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime?             @default(now()) @db.Timestamptz(6)
+  published_at        DateTime?             @db.Timestamptz(6)
+  created_by          String?               @db.Uuid
+  contact_submissions contact_submissions[]
+  promotional_courses promotional_courses[]
+  users               users?                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes          institutes            @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([features_json], map: "idx_promotional_pages_features", type: Gin)
+  @@index([institute_id], map: "idx_promotional_pages_institute")
+  @@index([is_published], map: "idx_promotional_pages_published")
+  @@index([slug], map: "idx_promotional_pages_slug")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model resource_library {
+  id                      String                      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id            String                      @db.Uuid
+  title                   String                      @db.VarChar(255)
+  description             String?
+  category                String?                     @db.VarChar(100)
+  tags                    String[]
+  resource_type           resource_type_enum
+  file_url                String
+  file_name               String?                     @db.VarChar(255)
+  file_size_bytes         BigInt?
+  mime_type               String?                     @db.VarChar(100)
+  thumbnail_url           String?
+  access_level            resource_access_level_enum? @default(institute_members)
+  requires_authentication Boolean?                    @default(true)
+  download_count          Int?                        @default(0)
+  view_count              Int?                        @default(0)
+  folder_path             String?                     @db.VarChar(500)
+  is_featured             Boolean?                    @default(false)
+  is_active               Boolean?                    @default(true)
+  created_at              DateTime?                   @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime?                   @default(now()) @db.Timestamptz(6)
+  uploaded_by             String?                     @db.Uuid
+  institutes              institutes                  @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                   users?                      @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tags], map: "idx_resource_tags", type: Gin)
+  @@index([access_level], map: "idx_resources_access")
+  @@index([category], map: "idx_resources_category")
+  @@index([is_featured], map: "idx_resources_featured")
+  @@index([institute_id], map: "idx_resources_institute")
+  @@index([resource_type], map: "idx_resources_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model scheduled_tasks {
+  id                        String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  task_name                 String    @db.VarChar(100)
+  task_type                 String    @db.VarChar(50)
+  description               String?
+  schedule_cron             String?   @db.VarChar(100)
+  timezone                  String?   @default("UTC") @db.VarChar(50)
+  last_run_at               DateTime? @db.Timestamptz(6)
+  last_run_status           String?   @db.VarChar(20)
+  last_run_duration_seconds Int?
+  last_run_result           Json?
+  next_run_at               DateTime? @db.Timestamptz(6)
+  config                    Json?     @default("{}")
+  is_enabled                Boolean?  @default(true)
+  is_running                Boolean?  @default(false)
+  consecutive_failures      Int?      @default(0)
+  max_consecutive_failures  Int?      @default(3)
+  error_message             String?
+  created_at                DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([task_type], map: "idx_scheduled_tasks_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model session_requirements {
+  id                           String                         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  course_id                    String?                        @db.Uuid
+  session_id                   String?                        @db.Uuid
+  requirement_type             requirement_type_enum
+  title                        String                         @db.VarChar(255)
+  description                  String?
+  is_mandatory                 Boolean?                       @default(true)
+  priority                     Int?                           @default(5)
+  quantity                     Int?
+  specifications               Json?
+  purchase_url                 String?
+  instructions_url             String?
+  alternatives                 String[]
+  software_name                String?                        @db.VarChar(100)
+  software_version             String?                        @db.VarChar(50)
+  download_url                 String?
+  installation_guide_url       String?
+  license_required             Boolean?
+  supported_platforms          String[]
+  equipment_name               String?                        @db.VarChar(100)
+  model_specifications         String?
+  rental_available             Boolean?                       @default(false)
+  rental_cost                  Decimal?                       @db.Decimal(10, 2)
+  material_name                String?                        @db.VarChar(100)
+  where_to_obtain              String?
+  estimated_cost               Decimal?                       @db.Decimal(10, 2)
+  currency                     String?                        @default("USD") @db.VarChar(3)
+  required_by_date             DateTime?                      @db.Date
+  reminder_date                DateTime?                      @db.Date
+  verification_required        Boolean?                       @default(false)
+  verification_method          String?                        @db.VarChar(100)
+  support_contact_name         String?                        @db.VarChar(100)
+  support_contact_email        String?                        @db.VarChar(255)
+  support_contact_phone        String?                        @db.VarChar(50)
+  is_active                    Boolean?                       @default(true)
+  metadata                     Json?                          @default("{}")
+  created_at                   DateTime?                      @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime?                      @default(now()) @db.Timestamptz(6)
+  created_by                   String?                        @db.Uuid
+  courses                      courses?                       @relation(fields: [course_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                        users?                         @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  course_sessions              course_sessions?               @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_session_preparations student_session_preparations[]
+
+  @@index([course_id], map: "idx_requirements_course")
+  @@index([is_mandatory], map: "idx_requirements_mandatory")
+  @@index([session_id], map: "idx_requirements_session")
+  @@index([requirement_type], map: "idx_requirements_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model student_payments {
+  id                      String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  student_id              String                   @db.Uuid
+  institute_id            String                   @db.Uuid
+  course_id               String?                  @db.Uuid
+  amount                  Decimal                  @db.Decimal(10, 2)
+  currency                String?                  @default("USD") @db.VarChar(3)
+  payment_type            String?                  @default("course_fee") @db.VarChar(50)
+  description             String?
+  payment_date            DateTime                 @db.Date
+  payment_method          String                   @db.VarChar(50)
+  payment_status          String?                  @default("completed") @db.VarChar(20)
+  transaction_reference   String?                  @db.VarChar(255)
+  receipt_number          String?                  @db.VarChar(100)
+  invoice_number          String?                  @db.VarChar(100)
+  payment_gateway         String?                  @db.VarChar(50)
+  gateway_transaction_id  String?                  @db.VarChar(255)
+  gateway_response        Json?
+  is_refunded             Boolean?                 @default(false)
+  refund_amount           Decimal?                 @db.Decimal(10, 2)
+  refund_date             DateTime?                @db.Date
+  refund_reason           String?
+  transaction_id          String?                  @db.Uuid
+  created_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  processed_by            String?                  @db.Uuid
+  courses                 courses?                 @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  institutes              institutes               @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                   users?                   @relation(fields: [processed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students                students                 @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  accounting_transactions accounting_transactions? @relation(fields: [transaction_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([course_id], map: "idx_student_payments_course")
+  @@index([payment_date], map: "idx_student_payments_date")
+  @@index([institute_id], map: "idx_student_payments_institute")
+  @@index([payment_status], map: "idx_student_payments_status")
+  @@index([student_id], map: "idx_student_payments_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model student_registration_forms {
+  id               String                    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id     String                    @db.Uuid
+  full_name        String                    @db.VarChar(255)
+  email            String                    @db.VarChar(255)
+  phone            String?                   @db.VarChar(50)
+  form_data        Json
+  documents_urls   String[]
+  status           registration_status_enum? @default(pending)
+  reviewed_by      String?                   @db.Uuid
+  reviewed_at      DateTime?                 @db.Timestamptz(6)
+  rejection_reason String?
+  student_id       String?                   @db.Uuid
+  submitted_at     DateTime?                 @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime?                 @default(now()) @db.Timestamptz(6)
+  institutes       institutes                @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users            users?                    @relation(fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students         students?                 @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([email], map: "idx_registration_forms_email")
+  @@index([institute_id], map: "idx_registration_forms_institute")
+  @@index([status], map: "idx_registration_forms_status")
+  @@index([submitted_at], map: "idx_registration_forms_submitted")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model student_session_preparations {
+  id                     String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  student_id             String               @db.Uuid
+  requirement_id         String               @db.Uuid
+  session_id             String?              @db.Uuid
+  is_completed           Boolean?             @default(false)
+  completed_at           DateTime?            @db.Timestamptz(6)
+  verification_submitted Boolean?             @default(false)
+  verification_file_urls String[]
+  verification_notes     String?
+  verification_approved  Boolean?
+  verified_by            String?              @db.Uuid
+  verified_at            DateTime?            @db.Timestamptz(6)
+  has_issues             Boolean?             @default(false)
+  issue_description      String?
+  help_requested         Boolean?             @default(false)
+  help_provided          Boolean?             @default(false)
+  created_at             DateTime?            @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime?            @default(now()) @db.Timestamptz(6)
+  session_requirements   session_requirements @relation(fields: [requirement_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course_sessions        course_sessions?     @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students               students             @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                  users?               @relation(fields: [verified_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([student_id, requirement_id])
+  @@index([requirement_id], map: "idx_prep_requirement")
+  @@index([session_id], map: "idx_prep_session")
+  @@index([student_id], map: "idx_prep_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model students {
+  id                                String                         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                           String                         @db.Uuid
+  institute_id                      String                         @db.Uuid
+  student_id                        String?                        @db.VarChar(50)
+  national_id                       String?                        @db.VarChar(50)
+  education_level                   String?                        @db.VarChar(100)
+  previous_institution              String?                        @db.VarChar(255)
+  registration_source               registration_source_enum?      @default(self_registration)
+  registration_status               registration_status_enum?      @default(pending)
+  registration_form_data            Json?
+  enrollment_date                   DateTime?                      @db.Date
+  graduation_date                   DateTime?                      @db.Date
+  guardian_name                     String?                        @db.VarChar(255)
+  guardian_phone                    String?                        @db.VarChar(50)
+  guardian_email                    String?                        @db.VarChar(255)
+  guardian_relationship             String?                        @db.VarChar(50)
+  address                           String?
+  city                              String?                        @db.VarChar(100)
+  postal_code                       String?                        @db.VarChar(20)
+  country                           String?                        @db.VarChar(100)
+  gpa                               Decimal?                       @db.Decimal(3, 2)
+  total_courses_completed           Int?                           @default(0)
+  total_courses_enrolled            Int?                           @default(0)
+  certificates_earned               Int?                           @default(0)
+  total_fees_paid                   Decimal?                       @default(0.00) @db.Decimal(10, 2)
+  total_fees_pending                Decimal?                       @default(0.00) @db.Decimal(10, 2)
+  is_active                         Boolean?                       @default(true)
+  created_at                        DateTime?                      @default(now()) @db.Timestamptz(6)
+  updated_at                        DateTime?                      @default(now()) @db.Timestamptz(6)
+  approved_at                       DateTime?                      @db.Timestamptz(6)
+  approved_by                       String?                        @db.Uuid
+  assignment_submissions            assignment_submissions[]
+  attendance                        attendance[]
+  certificates                      certificates[]
+  course_enrollments                course_enrollments[]
+  exam_attempts                     exam_attempts[]
+  invoices                          invoices[]
+  material_access_logs              material_access_logs[]
+  student_payments                  student_payments[]
+  student_registration_forms        student_registration_forms[]
+  student_session_preparations      student_session_preparations[]
+  users_students_approved_byTousers users?                         @relation("students_approved_byTousers", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutes                        institutes                     @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_students_user_idTousers     users                          @relation("students_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  testimonials                      testimonials[]
+
+  @@unique([user_id, institute_id])
+  @@index([is_active], map: "idx_students_active")
+  @@index([enrollment_date], map: "idx_students_enrollment")
+  @@index([institute_id], map: "idx_students_institute")
+  @@index([registration_source], map: "idx_students_source")
+  @@index([registration_status], map: "idx_students_status")
+  @@index([user_id], map: "idx_students_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model super_admins {
+  id                      String                    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  email                   String                    @unique @db.VarChar(255)
+  password_hash           String                    @db.VarChar(255)
+  full_name               String                    @db.VarChar(255)
+  phone                   String?                   @db.VarChar(50)
+  avatar_url              String?
+  is_active               Boolean?                  @default(true)
+  created_at              DateTime?                 @default(now()) @db.Timestamptz(6)
+  last_login              DateTime?                 @db.Timestamptz(6)
+  created_by              String?                   @db.Uuid
+  updated_at              DateTime?                 @default(now()) @db.Timestamptz(6)
+  institute_subscriptions institute_subscriptions[]
+  institutes              institutes[]
+  super_admins            super_admins?             @relation("super_adminsTosuper_admins", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_super_admins      super_admins[]            @relation("super_adminsTosuper_admins")
+  system_settings         system_settings[]
+
+  @@index([is_active], map: "idx_super_admins_active")
+  @@index([email], map: "idx_super_admins_email")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model system_settings {
+  key          String        @id @db.VarChar(100)
+  value        Json
+  description  String?
+  category     String?       @db.VarChar(50)
+  is_public    Boolean?      @default(false)
+  created_at   DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_by   String?       @db.Uuid
+  super_admins super_admins? @relation(fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([category], map: "idx_system_settings_category")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model teacher_salaries {
+  id                      String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  teacher_id              String                   @db.Uuid
+  institute_id            String                   @db.Uuid
+  month                   Int
+  year                    Int
+  base_salary             Decimal                  @db.Decimal(10, 2)
+  bonuses                 Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  allowances              Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  overtime_pay            Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  tax_deduction           Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  insurance_deduction     Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  other_deductions        Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  deduction_notes         String?
+  gross_salary            Decimal?                 @default(dbgenerated("(((base_salary + bonuses) + allowances) + overtime_pay)")) @db.Decimal(10, 2)
+  total_deductions        Decimal?                 @default(dbgenerated("((tax_deduction + insurance_deduction) + other_deductions)")) @db.Decimal(10, 2)
+  net_salary              Decimal?                 @default(dbgenerated("((((((base_salary + bonuses) + allowances) + overtime_pay) - tax_deduction) - insurance_deduction) - other_deductions)")) @db.Decimal(10, 2)
+  payment_date            DateTime?                @db.Date
+  payment_method          String?                  @db.VarChar(50)
+  payment_status          String?                  @default("pending") @db.VarChar(20)
+  payment_reference       String?                  @db.VarChar(255)
+  notes                   String?
+  transaction_id          String?                  @db.Uuid
+  created_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  processed_by            String?                  @db.Uuid
+  institutes              institutes               @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                   users?                   @relation(fields: [processed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  teachers                teachers                 @relation(fields: [teacher_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  accounting_transactions accounting_transactions? @relation(fields: [transaction_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([teacher_id, month, year])
+  @@index([institute_id], map: "idx_salaries_institute")
+  @@index([year, month], map: "idx_salaries_period")
+  @@index([payment_status], map: "idx_salaries_status")
+  @@index([teacher_id], map: "idx_salaries_teacher")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model teachers {
+  id                      String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id                 String                   @db.Uuid
+  institute_id            String                   @db.Uuid
+  employee_id             String?                  @db.VarChar(50)
+  specialization          String?                  @db.VarChar(255)
+  qualifications          String?
+  bio                     String?
+  experience_years        Int?
+  hire_date               DateTime                 @db.Date
+  employment_status       employment_status_enum?  @default(active)
+  employment_type         String?                  @default("full_time") @db.VarChar(50)
+  salary_amount           Decimal?                 @db.Decimal(10, 2)
+  salary_currency         String?                  @default("USD") @db.VarChar(3)
+  payment_frequency       String?                  @default("monthly") @db.VarChar(20)
+  office_location         String?                  @db.VarChar(255)
+  office_phone            String?                  @db.VarChar(50)
+  emergency_contact_name  String?                  @db.VarChar(255)
+  emergency_contact_phone String?                  @db.VarChar(50)
+  rating                  Decimal?                 @default(0.00) @db.Decimal(3, 2)
+  total_courses_taught    Int?                     @default(0)
+  total_students_taught   Int?                     @default(0)
+  is_active               Boolean?                 @default(true)
+  created_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime?                @default(now()) @db.Timestamptz(6)
+  assignment_submissions  assignment_submissions[]
+  course_sessions         course_sessions[]
+  courses                 courses[]
+  teacher_salaries        teacher_salaries[]
+  institutes              institutes               @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                   users                    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, institute_id])
+  @@index([is_active], map: "idx_teachers_active")
+  @@index([institute_id], map: "idx_teachers_institute")
+  @@index([employment_status], map: "idx_teachers_status")
+  @@index([user_id], map: "idx_teachers_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model testimonials {
+  id               String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  institute_id     String     @db.Uuid
+  student_id       String?    @db.Uuid
+  author_name      String     @db.VarChar(255)
+  author_title     String?    @db.VarChar(255)
+  author_photo_url String?
+  content          String
+  rating           Decimal?   @db.Decimal(3, 2)
+  course_id        String?    @db.Uuid
+  is_approved      Boolean?   @default(false)
+  is_featured      Boolean?   @default(false)
+  is_visible       Boolean?   @default(true)
+  created_at       DateTime?  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime?  @default(now()) @db.Timestamptz(6)
+  approved_by      String?    @db.Uuid
+  users            users?     @relation(fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  courses          courses?   @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  institutes       institutes @relation(fields: [institute_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students         students?  @relation(fields: [student_id], references: [id], onUpdate: NoAction)
+
+  @@index([is_approved], map: "idx_testimonials_approved")
+  @@index([course_id], map: "idx_testimonials_course")
+  @@index([is_featured], map: "idx_testimonials_featured")
+  @@index([institute_id], map: "idx_testimonials_institute")
+  @@index([student_id], map: "idx_testimonials_student")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model user_sessions {
+  id                 String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id            String    @db.Uuid
+  token_hash         String    @unique @db.VarChar(255)
+  refresh_token_hash String?   @db.VarChar(255)
+  ip_address         String?   @db.Inet
+  user_agent         String?
+  device_type        String?   @db.VarChar(50)
+  device_name        String?   @db.VarChar(100)
+  browser_name       String?   @db.VarChar(50)
+  os_name            String?   @db.VarChar(50)
+  country            String?   @db.VarChar(100)
+  city               String?   @db.VarChar(100)
+  last_activity      DateTime? @default(now()) @db.Timestamptz(6)
+  expires_at         DateTime  @db.Timestamptz(6)
+  is_active          Boolean?  @default(true)
+  revoked            Boolean?  @default(false)
+  revoked_at         DateTime? @db.Timestamptz(6)
+  revoked_reason     String?   @db.VarChar(255)
+  created_at         DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime? @default(now()) @db.Timestamptz(6)
+  users              users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([token_hash], map: "idx_sessions_token")
+  @@index([user_id, last_activity(sort: Desc)], map: "idx_sessions_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model users {
+  id                                                                 String                         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  email                                                              String                         @unique @db.VarChar(255)
+  password_hash                                                      String                         @db.VarChar(255)
+  email_verified                                                     Boolean?                       @default(false)
+  email_verification_token                                           String?                        @db.VarChar(255)
+  password_reset_token                                               String?                        @db.VarChar(255)
+  password_reset_expires                                             DateTime?                      @db.Timestamptz(6)
+  full_name                                                          String                         @db.VarChar(255)
+  phone                                                              String?                        @db.VarChar(50)
+  avatar_url                                                         String?
+  date_of_birth                                                      DateTime?                      @db.Date
+  gender                                                             gender_enum?
+  user_type                                                          user_type_enum
+  is_active                                                          Boolean?                       @default(true)
+  is_blocked                                                         Boolean?                       @default(false)
+  last_login                                                         DateTime?                      @db.Timestamptz(6)
+  last_activity                                                      DateTime?                      @db.Timestamptz(6)
+  preferences                                                        Json?                          @default("{}")
+  notification_settings                                              Json?                          @default("{}")
+  created_at                                                         DateTime?                      @default(now()) @db.Timestamptz(6)
+  updated_at                                                         DateTime?                      @default(now()) @db.Timestamptz(6)
+  accounting_transactions_accounting_transactions_approved_byTousers accounting_transactions[]      @relation("accounting_transactions_approved_byTousers")
+  accounting_transactions_accounting_transactions_created_byTousers  accounting_transactions[]      @relation("accounting_transactions_created_byTousers")
+  assignments                                                        assignments[]
+  attendance_attendance_approved_byTousers                           attendance[]                   @relation("attendance_approved_byTousers")
+  attendance_attendance_marked_byTousers                             attendance[]                   @relation("attendance_marked_byTousers")
+  blog_posts                                                         blog_posts[]
+  budgets_budgets_approved_byTousers                                 budgets[]                      @relation("budgets_approved_byTousers")
+  budgets_budgets_created_byTousers                                  budgets[]                      @relation("budgets_created_byTousers")
+  certificates                                                       certificates[]
+  contact_submissions                                                contact_submissions[]
+  course_materials                                                   course_materials[]
+  course_sessions_course_sessions_cancelled_byTousers                course_sessions[]              @relation("course_sessions_cancelled_byTousers")
+  course_sessions_course_sessions_created_byTousers                  course_sessions[]              @relation("course_sessions_created_byTousers")
+  courses                                                            courses[]
+  email_queue                                                        email_queue[]
+  exam_attempts                                                      exam_attempts[]
+  exams                                                              exams[]
+  expense_categories                                                 expense_categories[]
+  file_uploads_file_uploads_deleted_byTousers                        file_uploads[]                 @relation("file_uploads_deleted_byTousers")
+  file_uploads_file_uploads_uploaded_byTousers                       file_uploads[]                 @relation("file_uploads_uploaded_byTousers")
+  institute_managers_institute_managers_assigned_byTousers           institute_managers[]           @relation("institute_managers_assigned_byTousers")
+  institute_managers_institute_managers_removed_byTousers            institute_managers[]           @relation("institute_managers_removed_byTousers")
+  institute_managers_institute_managers_user_idTousers               institute_managers[]           @relation("institute_managers_user_idTousers")
+  invoices                                                           invoices[]
+  messages_messages_recipient_idTousers                              messages[]                     @relation("messages_recipient_idTousers")
+  messages_messages_sender_idTousers                                 messages[]                     @relation("messages_sender_idTousers")
+  notifications                                                      notifications[]
+  promotional_courses                                                promotional_courses[]
+  promotional_pages                                                  promotional_pages[]
+  resource_library                                                   resource_library[]
+  session_requirements                                               session_requirements[]
+  student_payments                                                   student_payments[]
+  student_registration_forms                                         student_registration_forms[]
+  student_session_preparations                                       student_session_preparations[]
+  students_students_approved_byTousers                               students[]                     @relation("students_approved_byTousers")
+  students_students_user_idTousers                                   students[]                     @relation("students_user_idTousers")
+  teacher_salaries                                                   teacher_salaries[]
+  teachers                                                           teachers[]
+  testimonials                                                       testimonials[]
+  user_sessions                                                      user_sessions[]
+
+  @@index([is_active], map: "idx_users_active")
+  @@index([created_at], map: "idx_users_created")
+  @@index([email], map: "idx_users_email")
+  @@index([preferences], map: "idx_users_preferences", type: Gin)
+  @@index([user_type], map: "idx_users_type")
+}
+
+enum attempt_status_enum {
+  in_progress
+  submitted
+  graded
+  expired
+}
+
+enum attendance_status_enum {
+  present
+  absent
+  late
+  excused
+  half_day
+}
+
+enum course_status_enum {
+  draft
+  published
+  in_progress
+  completed
+  archived
+  cancelled
+}
+
+enum course_type_enum {
+  regular
+  intensive
+  workshop
+  seminar
+  bootcamp
+}
+
+enum email_status_enum {
+  pending
+  sending
+  sent
+  failed
+  bounced
+}
+
+enum employment_status_enum {
+  active
+  on_leave
+  terminated
+  contract_ended
+}
+
+enum enrollment_status_enum {
+  enrolled
+  in_progress
+  completed
+  dropped
+  failed
+  suspended
+}
+
+enum exam_status_enum {
+  draft
+  published
+  in_progress
+  completed
+  archived
+}
+
+enum exam_type_enum {
+  quiz
+  midterm
+  final
+  practice
+  placement
+}
+
+enum expense_category_enum {
+  salary
+  office_supplies
+  utilities
+  rent
+  marketing
+  software
+  maintenance
+  other_expense
+}
+
+enum gender_enum {
+  male
+  female
+  other
+  prefer_not_to_say
+}
+
+enum income_category_enum {
+  course_fee
+  exam_fee
+  certificate_fee
+  late_fee
+  other_income
+}
+
+enum material_type_enum {
+  video
+  pdf
+  slides
+  document
+  audio
+  link
+  other
+}
+
+enum message_status_enum {
+  sent
+  delivered
+  read
+  archived
+  deleted
+}
+
+enum notification_type_enum {
+  grade_posted
+  exam_reminder
+  exam_graded
+  assignment_due
+  assignment_graded
+  payment_due
+  payment_received
+  course_enrollment
+  certificate_issued
+  announcement
+  message_received
+  attendance_marked
+  system_alert
+}
+
+enum payment_status_enum {
+  pending
+  partial
+  paid
+  refunded
+  waived
+}
+
+enum question_type_enum {
+  multiple_choice
+  true_false
+  short_answer
+  essay
+  fill_blank
+  matching
+}
+
+enum registration_source_enum {
+  self_registration
+  form_submission
+  institute_added
+  imported
+}
+
+enum registration_status_enum {
+  pending
+  approved
+  rejected
+  active
+  suspended
+}
+
+enum requirement_type_enum {
+  equipment
+  software
+  material
+  prerequisite
+  document
+}
+
+enum resource_access_level_enum {
+  public
+  teachers_only
+  enrolled_students
+  institute_members
+  private
+}
+
+enum resource_type_enum {
+  video
+  pdf
+  document
+  ebook
+  template
+  tool
+  link
+  other
+}
+
+enum session_status_enum {
+  scheduled
+  in_progress
+  completed
+  cancelled
+  postponed
+}
+
+enum session_type_enum {
+  physical
+  virtual
+  hybrid
+}
+
+enum submission_status_enum {
+  not_submitted
+  submitted
+  late
+  graded
+  returned
+}
+
+enum subscription_plan_enum {
+  basic
+  standard
+  premium
+  enterprise
+}
+
+enum subscription_status_enum {
+  trial
+  active
+  expired
+  suspended
+  cancelled
+}
+
+enum transaction_type_enum {
+  income
+  expense
+  refund
+  adjustment
+}
+
+enum user_type_enum {
+  super_admin
+  institute_manager
+  teacher
+  student
+}

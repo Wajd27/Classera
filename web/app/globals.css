@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 215 20% 97%;
+        --foreground: 215 25% 9%;
+        --card: 0 0% 100%;
+        --card-foreground: 215 25% 9%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 215 25% 9%;
+        --primary: 215 80% 55%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 160 70% 45%;
+        --secondary-foreground: 0 0% 100%;
+        --muted: 215 16% 92%;
+        --muted-foreground: 215 12% 40%;
+        --accent: 35 90% 55%;
+        --accent-foreground: 215 25% 9%;
+        --destructive: 0 72% 51%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 215 16% 88%;
+        --input: 215 16% 88%;
+        --ring: 215 80% 55%;
+        --radius: 0.5rem;
+        --radius-md: 0.5rem;
+        --chart-1: 215 80% 55%;
+        --chart-2: 160 70% 45%;
+        --chart-3: 35 90% 55%;
+        --chart-4: 215 16% 60%;
+        --chart-5: 215 25% 35%;
+        --sidebar: 0 0% 98%;
+        --sidebar-foreground: 215 25% 9%;
+        --sidebar-primary: 215 80% 55%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 215 16% 92%;
+        --sidebar-accent-foreground: 215 25% 9%;
+        --sidebar-border: 215 16% 88%;
+        --sidebar-ring: 215 80% 55%;
+    }
+
+    .dark {
+        --background: 215 25% 9%;
+        --foreground: 215 20% 98%;
+        --card: 215 22% 12%;
+        --card-foreground: 215 20% 98%;
+        --popover: 215 22% 12%;
+        --popover-foreground: 215 20% 98%;
+        --primary: 215 75% 58%;
+        --primary-foreground: 215 25% 9%;
+        --secondary: 160 60% 40%;
+        --secondary-foreground: 0 0% 100%;
+        --muted: 215 16% 18%;
+        --muted-foreground: 215 12% 65%;
+        --accent: 35 85% 50%;
+        --accent-foreground: 215 25% 9%;
+        --destructive: 0 62% 45%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 215 16% 22%;
+        --input: 215 16% 22%;
+        --ring: 215 75% 58%;
+        --chart-1: 215 75% 58%;
+        --chart-2: 160 60% 45%;
+        --chart-3: 35 85% 55%;
+        --chart-4: 215 12% 50%;
+        --chart-5: 215 20% 70%;
+        --sidebar: 215 22% 12%;
+        --sidebar-foreground: 215 20% 98%;
+        --sidebar-primary: 215 75% 58%;
+        --sidebar-primary-foreground: 215 25% 9%;
+        --sidebar-accent: 215 16% 18%;
+        --sidebar-accent-foreground: 215 20% 98%;
+        --sidebar-border: 215 16% 22%;
+        --sidebar-ring: 215 75% 58%;
+    }
+
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground antialiased;
+    }
+}

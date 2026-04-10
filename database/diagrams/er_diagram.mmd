@@ -1,0 +1,338 @@
+```mermaid
+erDiagram
+    %% Core System Entities
+    SUPER_ADMINS ||--o{ INSTITUTES : creates
+    SUPER_ADMINS ||--o{ INSTITUTE_SUBSCRIPTIONS : manages
+    
+    INSTITUTES ||--o{ INSTITUTE_SUBSCRIPTIONS : "has subscription history"
+    INSTITUTES ||--o{ INSTITUTE_MANAGERS : employs
+    INSTITUTES ||--o{ TEACHERS : employs
+    INSTITUTES ||--o{ STUDENTS : enrolls
+    INSTITUTES ||--o{ COURSES : offers
+    INSTITUTES ||--o{ EXAMS : conducts
+    INSTITUTES ||--o{ ACCOUNTING_TRANSACTIONS : tracks
+    INSTITUTES ||--o{ PROMOTIONAL_PAGES : owns
+    INSTITUTES ||--o{ RESOURCE_LIBRARY : maintains
+    
+    %% User Management
+    USERS ||--o| INSTITUTE_MANAGERS : "is manager"
+    USERS ||--o| TEACHERS : "is teacher"
+    USERS ||--o| STUDENTS : "is student"
+    
+    INSTITUTE_MANAGERS }o--|| INSTITUTES : "manages"
+    
+    %% Educational Content
+    COURSES ||--o{ COURSE_ENROLLMENTS : "has students"
+    COURSES ||--o{ COURSE_MATERIALS : contains
+    COURSES ||--o{ ASSIGNMENTS : includes
+    COURSES ||--o{ EXAMS : requires
+    COURSES }o--|| TEACHERS : "taught by"
+    
+    STUDENTS ||--o{ COURSE_ENROLLMENTS : "enrolls in"
+    COURSE_ENROLLMENTS }o--|| COURSES : "for course"
+    
+    COURSE_MATERIALS ||--o{ MATERIAL_ACCESS_LOGS : "tracks access"
+    STUDENTS ||--o{ MATERIAL_ACCESS_LOGS : accesses
+    
+    ASSIGNMENTS ||--o{ ASSIGNMENT_SUBMISSIONS : receives
+    STUDENTS ||--o{ ASSIGNMENT_SUBMISSIONS : submits
+    
+    %% Assessment System
+    EXAMS ||--o{ EXAM_QUESTIONS : contains
+    EXAMS ||--o{ EXAM_ATTEMPTS : "taken by students"
+    STUDENTS ||--o{ EXAM_ATTEMPTS : attempts
+    
+    EXAM_ATTEMPTS ||--o{ EXAM_ANSWERS : includes
+    EXAM_QUESTIONS ||--o{ EXAM_ANSWERS : "answered by"
+    
+    STUDENTS ||--o{ CERTIFICATES : earns
+    COURSES ||--o{ CERTIFICATES : "issued for"
+    
+    %% Financial System
+    INSTITUTES ||--o{ EXPENSE_CATEGORIES : defines
+    INSTITUTES ||--o{ ACCOUNTING_TRANSACTIONS : records
+    
+    TEACHERS ||--o{ TEACHER_SALARIES : receives
+    STUDENTS ||--o{ STUDENT_PAYMENTS : makes
+    COURSES ||--o{ STUDENT_PAYMENTS : "payment for"
+    
+    STUDENTS ||--o{ INVOICES : "billed to"
+    INSTITUTES ||--o{ INVOICES : issues
+    
+    INSTITUTES ||--o{ BUDGETS : plans
+    
+    %% Promotional System
+    PROMOTIONAL_PAGES ||--o{ PROMOTIONAL_COURSES : features
+    COURSES ||--o{ PROMOTIONAL_COURSES : "featured in"
+    
+    INSTITUTES ||--o{ BLOG_POSTS : publishes
+    INSTITUTES ||--o{ TESTIMONIALS : receives
+    STUDENTS ||--o{ TESTIMONIALS : provides
+    
+    INSTITUTES ||--o{ CONTACT_SUBMISSIONS : receives
+    PROMOTIONAL_PAGES ||--o{ CONTACT_SUBMISSIONS : "submitted via"
+    
+    INSTITUTES ||--o{ NEWSLETTER_SUBSCRIBERS : "maintains list"
+    
+    %% Registration
+    INSTITUTES ||--o{ STUDENT_REGISTRATION_FORMS : receives
+
+    %% Entity Definitions with Key Attributes
+    
+    SUPER_ADMINS {
+        uuid id PK
+        varchar email UK
+        varchar full_name
+        boolean is_active
+        timestamp created_at
+    }
+    
+    INSTITUTES {
+        uuid id PK
+        varchar name
+        varchar slug UK
+        varchar subscription_status
+        varchar subscription_plan
+        timestamp subscription_expiry_date
+        boolean is_active
+        jsonb branding_config
+    }
+    
+    INSTITUTE_SUBSCRIPTIONS {
+        uuid id PK
+        uuid institute_id FK
+        varchar plan
+        varchar status
+        timestamp start_date
+        timestamp end_date
+        decimal price_amount
+        varchar payment_status
+    }
+    
+    USERS {
+        uuid id PK
+        varchar email UK
+        varchar full_name
+        varchar user_type
+        boolean is_active
+        timestamp last_login
+    }
+    
+    INSTITUTE_MANAGERS {
+        uuid id PK
+        uuid user_id FK
+        uuid institute_id FK
+        varchar role
+        jsonb permissions
+        boolean is_active
+    }
+    
+    TEACHERS {
+        uuid id PK
+        uuid user_id FK
+        uuid institute_id FK
+        varchar specialization
+        decimal salary_amount
+        varchar employment_status
+        date hire_date
+    }
+    
+    STUDENTS {
+        uuid id PK
+        uuid user_id FK
+        uuid institute_id FK
+        varchar registration_source
+        varchar registration_status
+        date enrollment_date
+        decimal gpa
+    }
+    
+    COURSES {
+        uuid id PK
+        uuid institute_id FK
+        uuid teacher_id FK
+        varchar title
+        varchar course_type
+        date start_date
+        date end_date
+        decimal price
+        varchar status
+        integer current_enrollment
+    }
+    
+    COURSE_ENROLLMENTS {
+        uuid id PK
+        uuid student_id FK
+        uuid course_id FK
+        decimal progress_percentage
+        decimal final_grade
+        varchar enrollment_status
+        varchar payment_status
+    }
+    
+    COURSE_MATERIALS {
+        uuid id PK
+        uuid course_id FK
+        varchar title
+        varchar material_type
+        text file_url
+        boolean is_downloadable
+    }
+    
+    ASSIGNMENTS {
+        uuid id PK
+        uuid course_id FK
+        varchar title
+        decimal max_score
+        timestamp due_date
+        boolean allow_resubmission
+    }
+    
+    ASSIGNMENT_SUBMISSIONS {
+        uuid id PK
+        uuid assignment_id FK
+        uuid student_id FK
+        text submission_text
+        decimal score
+        varchar status
+        timestamp submitted_at
+    }
+    
+    EXAMS {
+        uuid id PK
+        uuid course_id FK
+        uuid institute_id FK
+        varchar title
+        varchar exam_type
+        timestamp exam_date
+        integer duration_minutes
+        decimal total_marks
+        varchar status
+    }
+    
+    EXAM_QUESTIONS {
+        uuid id PK
+        uuid exam_id FK
+        text question_text
+        varchar question_type
+        decimal points
+        jsonb options
+    }
+    
+    EXAM_ATTEMPTS {
+        uuid id PK
+        uuid exam_id FK
+        uuid student_id FK
+        integer attempt_number
+        decimal total_score
+        boolean passed
+        varchar status
+        timestamp start_time
+    }
+    
+    EXAM_ANSWERS {
+        uuid id PK
+        uuid attempt_id FK
+        uuid question_id FK
+        text answer_text
+        boolean is_correct
+        decimal points_awarded
+    }
+    
+    CERTIFICATES {
+        uuid id PK
+        uuid institute_id FK
+        uuid student_id FK
+        uuid course_id FK
+        varchar certificate_code UK
+        date issue_date
+        boolean verified
+    }
+    
+    ACCOUNTING_TRANSACTIONS {
+        uuid id PK
+        uuid institute_id FK
+        varchar transaction_type
+        varchar category
+        decimal amount
+        date transaction_date
+        boolean approved
+    }
+    
+    TEACHER_SALARIES {
+        uuid id PK
+        uuid teacher_id FK
+        uuid institute_id FK
+        integer month
+        integer year
+        decimal base_salary
+        decimal net_salary
+        varchar payment_status
+    }
+    
+    STUDENT_PAYMENTS {
+        uuid id PK
+        uuid student_id FK
+        uuid course_id FK
+        decimal amount
+        date payment_date
+        varchar payment_method
+        varchar payment_status
+    }
+    
+    INVOICES {
+        uuid id PK
+        uuid institute_id FK
+        uuid student_id FK
+        varchar invoice_number UK
+        date invoice_date
+        decimal total_amount
+        varchar payment_status
+    }
+    
+    RESOURCE_LIBRARY {
+        uuid id PK
+        uuid institute_id FK
+        varchar title
+        varchar resource_type
+        varchar access_level
+        text file_url
+    }
+    
+    PROMOTIONAL_PAGES {
+        uuid id PK
+        uuid institute_id FK
+        varchar slug UK
+        varchar page_title
+        boolean is_published
+        jsonb features_json
+    }
+    
+    PROMOTIONAL_COURSES {
+        uuid id PK
+        uuid promotional_page_id FK
+        uuid course_id FK
+        boolean is_featured
+        integer display_order
+    }
+    
+    BLOG_POSTS {
+        uuid id PK
+        uuid institute_id FK
+        varchar title
+        varchar slug
+        text content
+        varchar status
+        timestamp published_at
+    }
+    
+    TESTIMONIALS {
+        uuid id PK
+        uuid institute_id FK
+        uuid student_id FK
+        uuid course_id FK
+        text content
+        decimal rating
+        boolean is_approved
+    }
+```
