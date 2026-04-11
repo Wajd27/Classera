@@ -3,6 +3,7 @@ import {
     errorResponse,
     successResponse,
 } from '@/lib/api-response';
+import { logger, serializeError } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ export async function GET() {
             timestamp: new Date().toISOString()
         });
     } catch (error: unknown) {
-        console.error('Database connection error:', error);
+        logger.error('test_db_connection_error', serializeError(error));
         const message = error instanceof Error ? error.message : 'Unknown error';
         return errorResponse(
             'DATABASE_ERROR',

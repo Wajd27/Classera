@@ -3,11 +3,14 @@ import { registerSchema } from "@/lib/validators/auth";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
 import {
     errorResponse,
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { logger, serializeError } from "@/lib/logger";
+import { limitRegister } from "@/lib/rate-limit";
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +25,22 @@ function slugifyName(name: string): string {
 
 export async function POST(req: Request) {
     try {
+        const regRl = await limitRegister(req.headers);
+        if (regRl.limited) {
+            return NextResponse.json(
+                {
+                    error: {
+                        code: "TOO_MANY_REQUESTS",
+                        message: "Too many registration attempts. Try again later.",
+                    },
+                },
+                {
+                    status: 429,
+                    headers: { "Retry-After": String(regRl.retryAfterSec) },
+                }
+            );
+        }
+
         const body = await req.json();
         const parsed = await registerSchema.parseAsync(body);
         const {
@@ -134,7 +153,7 @@ export async function POST(req: Request) {
             return handleValidationError(error);
         }
 
-        console.error("Registration error:", error);
+        logger.error("registration_error", serializeError(error));
         return errorResponse(
             "INTERNAL_ERROR",
             "Internal server error",

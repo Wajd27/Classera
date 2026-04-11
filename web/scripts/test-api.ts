@@ -1,6 +1,6 @@
 import { spawn } from 'child_process';
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = process.env.TEST_API_BASE_URL ?? 'http://localhost:3001';
 let authToken = '';
 
 async function runCommand(command: string, args: string[]): Promise<string> {

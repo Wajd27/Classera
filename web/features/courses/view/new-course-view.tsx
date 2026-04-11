@@ -19,6 +19,7 @@ export function NewCourseView() {
     const {
         sessionLoading,
         loading,
+        teachersLoading,
         teachers,
         courseStatus,
         setCourseStatus,
@@ -28,8 +29,14 @@ export function NewCourseView() {
     } = useNewCourseViewModel();
     const {
         register,
+        watch,
         formState: { errors },
     } = form;
+    const teacherId = watch("teacher_id");
+    /** Undefined = no selection yet (placeholder); Radix Select must not use a fake sentinel when teacher is required. */
+    const teacherSelectValue = teacherId ? teacherId : undefined;
+    const noTeachersAvailable = !teachersLoading && teachers.length === 0;
+    const submitBlocked = loading || teachersLoading || noTeachersAvailable;
 
     if (sessionLoading) {
         return <p className="text-muted-foreground">Loading…</p>;
@@ -92,17 +99,26 @@ export function NewCourseView() {
                     </Select>
                 </div>
                 <div className="space-y-2">
-                    <Label>Teacher (optional)</Label>
+                    <Label htmlFor="teacher_id">Teacher</Label>
                     <Select
+                        value={teacherSelectValue}
                         onValueChange={(v: unknown) =>
-                            setValue("teacher_id", v === "_none" ? "" : String(v))
+                            setValue("teacher_id", String(v), { shouldValidate: true })
                         }
+                        disabled={teachersLoading || noTeachersAvailable}
                     >
-                        <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Assign later" />
+                        <SelectTrigger id="teacher_id" className="w-full" aria-invalid={!!errors.teacher_id}>
+                            <SelectValue
+                                placeholder={
+                                    teachersLoading
+                                        ? "Loading teachers…"
+                                        : noTeachersAvailable
+                                          ? "No teachers in this institute"
+                                          : "Select a teacher"
+                                }
+                            />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="_none">None</SelectItem>
                             {teachers.map((t) => (
                                 <SelectItem key={t.id} value={t.id}>
                                     {t.full_name}
@@ -110,8 +126,16 @@ export function NewCourseView() {
                             ))}
                         </SelectContent>
                     </Select>
+                    {noTeachersAvailable && (
+                        <p className="text-sm text-destructive">
+                            Add at least one active teacher to this institute before creating a course.
+                        </p>
+                    )}
+                    {errors.teacher_id && (
+                        <p className="text-sm text-destructive">{errors.teacher_id.message}</p>
+                    )}
                 </div>
-                <Button type="submit" disabled={loading}>
+                <Button type="submit" disabled={submitBlocked}>
                     {loading ? "Saving…" : "Create course"}
                 </Button>
             </form>

@@ -10,17 +10,51 @@ import {
     CreditCard,
     Settings,
     GraduationCap,
+    ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { InstituteSwitcher } from "@/components/dashboard/institute-switcher";
 
 const managerLinks = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/dashboard/users", label: "Users", icon: Users },
     { href: "/dashboard/courses", label: "Courses", icon: BookOpen },
+    { href: "/dashboard/exams", label: "Exams", icon: GraduationCap },
     { href: "/dashboard/sessions", label: "Sessions", icon: Calendar },
     { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
     { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
+
+const teacherLinks = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/dashboard/courses", label: "My courses", icon: BookOpen },
+    { href: "/dashboard/teaching/roster", label: "Class rosters", icon: ClipboardList },
+    { href: "/dashboard/exams", label: "Exams", icon: GraduationCap },
+    { href: "/dashboard/sessions", label: "Sessions", icon: Calendar },
+    { href: "/dashboard/settings", label: "Settings", icon: Settings },
+];
+
+const studentLinks = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/dashboard/courses", label: "My courses", icon: BookOpen },
+    { href: "/dashboard/exams", label: "Exams", icon: GraduationCap },
+    { href: "/dashboard/sessions", label: "Sessions", icon: Calendar },
+    { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
+    { href: "/dashboard/settings", label: "Settings", icon: Settings },
+];
+
+function linksForUserType(userType: string) {
+    if (userType === "institute_manager" || userType === "super_admin") {
+        return managerLinks;
+    }
+    if (userType === "teacher") {
+        return teacherLinks;
+    }
+    if (userType === "student") {
+        return studentLinks;
+    }
+    return managerLinks;
+}
 
 export function DashboardSidebar({
     userType,
@@ -28,8 +62,7 @@ export function DashboardSidebar({
     userType: string;
 }) {
     const pathname = usePathname();
-    const links =
-        userType === "institute_manager" ? managerLinks : managerLinks;
+    const links = linksForUserType(userType);
 
     return (
         <aside className="flex w-60 flex-col border-r border-border bg-sidebar text-sidebar-foreground">
@@ -37,6 +70,9 @@ export function DashboardSidebar({
                 <GraduationCap className="size-7 text-sidebar-primary" />
                 <span className="font-semibold tracking-tight">Classera</span>
             </div>
+            {(userType === "institute_manager" || userType === "super_admin") && (
+                <InstituteSwitcher />
+            )}
             <nav className="flex flex-1 flex-col gap-0.5 p-3">
                 {links.map(({ href, label, icon: Icon }) => {
                     const active =

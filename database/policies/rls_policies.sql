@@ -93,6 +93,9 @@ BEGIN
     IF auth.is_super_admin() THEN
         -- Super admins can access all institutes
         SELECT ARRAY_AGG(id) INTO institute_ids FROM institutes;
+    ELSIF u_type = 'super_admin' THEN
+        -- users.user_type = super_admin but no row in super_admins (app login)
+        SELECT ARRAY_AGG(id) INTO institute_ids FROM institutes WHERE is_active = true;
     ELSIF u_type = 'institute_manager' THEN
         -- Managers can access their institutes
         SELECT ARRAY_AGG(institute_id) INTO institute_ids 
@@ -311,6 +314,54 @@ CREATE POLICY "Managers can manage enrollments in their institutes"
         )
     );
 
+CREATE POLICY "Teachers can manage enrollments for courses they teach"
+    ON course_enrollments FOR ALL
+    USING (
+        course_id IN (
+            SELECT id FROM courses
+            WHERE teacher_id IN (
+                SELECT id FROM teachers WHERE user_id = auth.user_id()
+            )
+        )
+    );
+
+-- ============================================================================
+-- COURSE MATERIALS
+-- ============================================================================
+
+CREATE POLICY "Students can view active materials for enrolled courses"
+    ON course_materials FOR SELECT
+    USING (
+        is_active = true
+        AND course_id IN (
+            SELECT ce.course_id FROM course_enrollments ce
+            WHERE ce.student_id IN (
+                SELECT id FROM students WHERE user_id = auth.user_id()
+            )
+            AND ce.enrollment_status NOT IN ('dropped', 'failed', 'suspended')
+        )
+    );
+
+CREATE POLICY "Teachers can manage materials for their courses"
+    ON course_materials FOR ALL
+    USING (
+        course_id IN (
+            SELECT id FROM courses
+            WHERE teacher_id IN (
+                SELECT id FROM teachers WHERE user_id = auth.user_id()
+            )
+        )
+    );
+
+CREATE POLICY "Managers can manage materials in their institutes"
+    ON course_materials FOR ALL
+    USING (
+        course_id IN (
+            SELECT id FROM courses
+            WHERE institute_id = ANY(auth.user_institute_ids())
+        )
+    );
+
 -- ============================================================================
 -- EXAMS POLICIES
 -- ============================================================================
@@ -369,6 +420,150 @@ CREATE POLICY "Teachers can view attempts for their exams"
                     SELECT id FROM teachers WHERE user_id = auth.user_id()
                 )
             )
+        )
+    );
+
+CREATE POLICY "Managers can view attempts in their institutes"
+    ON exam_attempts FOR SELECT
+    USING (
+        exam_id IN (
+            SELECT id FROM exams
+            WHERE institute_id = ANY(auth.user_institute_ids())
+        )
+    );
+
+CREATE POLICY "Students can update their own in-progress attempts"
+    ON exam_attempts FOR UPDATE
+    USING (
+        student_id IN (
+            SELECT id FROM students WHERE user_id = auth.user_id()
+        )
+        AND status = 'in_progress'
+    )
+    WITH CHECK (
+        student_id IN (
+            SELECT id FROM students WHERE user_id = auth.user_id()
+        )
+    );
+
+CREATE POLICY "Teachers can update attempts for their exams"
+    ON exam_attempts FOR UPDATE
+    USING (
+        exam_id IN (
+            SELECT id FROM exams
+            WHERE course_id IN (
+                SELECT id FROM courses
+                WHERE teacher_id IN (
+                    SELECT id FROM teachers WHERE user_id = auth.user_id()
+                )
+            )
+        )
+    );
+
+CREATE POLICY "Managers can update attempts in their institutes"
+    ON exam_attempts FOR UPDATE
+    USING (
+        exam_id IN (
+            SELECT id FROM exams
+            WHERE institute_id = ANY(auth.user_institute_ids())
+        )
+    );
+
+-- EXAM QUESTIONS (RLS was enabled without policies)
+CREATE POLICY "Students can view questions for published exams in their courses"
+    ON exam_questions FOR SELECT
+    USING (
+        exam_id IN (
+            SELECT e.id FROM exams e
+            WHERE e.status = 'published'
+            AND e.course_id IN (
+                SELECT course_id FROM course_enrollments
+                WHERE student_id IN (
+                    SELECT id FROM students WHERE user_id = auth.user_id()
+                )
+            )
+        )
+    );
+
+CREATE POLICY "Teachers can manage questions for their exams"
+    ON exam_questions FOR ALL
+    USING (
+        exam_id IN (
+            SELECT id FROM exams
+            WHERE course_id IN (
+                SELECT id FROM courses
+                WHERE teacher_id IN (
+                    SELECT id FROM teachers WHERE user_id = auth.user_id()
+                )
+            )
+        )
+    );
+
+CREATE POLICY "Managers can manage questions in their institutes"
+    ON exam_questions FOR ALL
+    USING (
+        exam_id IN (
+            SELECT id FROM exams
+            WHERE institute_id = ANY(auth.user_institute_ids())
+        )
+    );
+
+-- EXAM ANSWERS
+CREATE POLICY "Students can view answers for their attempts"
+    ON exam_answers FOR SELECT
+    USING (
+        attempt_id IN (
+            SELECT id FROM exam_attempts
+            WHERE student_id IN (
+                SELECT id FROM students WHERE user_id = auth.user_id()
+            )
+        )
+    );
+
+CREATE POLICY "Students can insert answers for in-progress attempts"
+    ON exam_answers FOR INSERT
+    WITH CHECK (
+        attempt_id IN (
+            SELECT id FROM exam_attempts
+            WHERE student_id IN (
+                SELECT id FROM students WHERE user_id = auth.user_id()
+            )
+            AND status = 'in_progress'
+        )
+    );
+
+CREATE POLICY "Students can update answers for in-progress attempts"
+    ON exam_answers FOR UPDATE
+    USING (
+        attempt_id IN (
+            SELECT id FROM exam_attempts
+            WHERE student_id IN (
+                SELECT id FROM students WHERE user_id = auth.user_id()
+            )
+            AND status = 'in_progress'
+        )
+    );
+
+CREATE POLICY "Teachers can view answers for their exams"
+    ON exam_answers FOR SELECT
+    USING (
+        attempt_id IN (
+            SELECT ea.id FROM exam_attempts ea
+            JOIN exams e ON e.id = ea.exam_id
+            JOIN courses c ON c.id = e.course_id
+            WHERE c.teacher_id IN (
+                SELECT id FROM teachers WHERE user_id = auth.user_id()
+            )
+        )
+    );
+
+CREATE POLICY "Managers can view answers in their institutes"
+    ON exam_answers FOR SELECT
+    USING (
+        attempt_id IN (
+            SELECT ea.id FROM exam_attempts ea
+            JOIN exams e ON e.id = ea.exam_id
+            WHERE e.institute_id = ANY(auth.user_institute_ids())
         )
     );
 

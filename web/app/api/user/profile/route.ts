@@ -5,6 +5,7 @@ import {
     handleDatabaseError,
     successResponse,
 } from "@/lib/api-response";
+import { logger, serializeError } from "@/lib/logger";
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +30,7 @@ export async function GET() {
 
         return successResponse(profile);
     } catch (error) {
-        console.error("Profile fetch error:", error);
+        logger.error("profile_fetch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

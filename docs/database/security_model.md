@@ -620,6 +620,34 @@ SELECT * FROM audit_logs WHERE user_id = 'compromised-user-id' ORDER BY created_
 
 ---
 
+## Production: application database role and RLS
+
+The web app should **not** use a PostgreSQL superuser or any role with **`BYPASSRLS`** for `DATABASE_URL` in staging or production. If the connection bypasses RLS, tenant isolation depends only on application-level `where` clauses.
+
+**Recommended pattern**
+
+1. Create a dedicated login role, e.g. `classera_app`, with **`NOBYPASSRLS`** (default for non-superusers).
+2. Grant **`CONNECT`** on the database and **`USAGE`** on schemas that hold application tables (typically `public`, and **`auth`** if you use helpers such as `auth.user_id()` from `database/policies/rls_policies.sql`).
+3. Grant table privileges required for your API (often `SELECT`/`INSERT`/`UPDATE`/`DELETE` on application tables, following least privilege).
+4. Apply and keep **RLS enabled** as in `database/policies/rls_policies.sql` (and related migrations).
+
+Operational steps and hosting env vars: **[Production deployment](../project/DEPLOYMENT.md)**. SQL template for a `classera_app` role: **`database/scripts/grant_classera_app_role.sql`**.
+
+**Post-deploy checks (application role)**
+
+1. Connect with the **same** credentials as `DATABASE_URL` and run **`database/scripts/verify_production_rls.sql`** — expect `rolbypassrls = false` for `current_user` and `rls_enabled = true` on listed tables.
+2. Optional HTTP smoke: **`web/scripts/smoke-deploy.ts`** against your public URL (see [DEPLOYMENT.md](../project/DEPLOYMENT.md) §0).
+
+**Session variables**
+
+The Next.js app sets PostgreSQL session variables on each transactional request via `web/lib/rls.ts` (`set_config('app.current_user_id', …)` and `app.current_user_type`). Policies that call `auth.user_id()` rely on these settings. The application database user must be allowed to run these `set_config` calls on its own connection (normal for session-local GUCs).
+
+**Defense in depth**
+
+Even with RLS on, route handlers apply explicit institute scoping when RLS is absent or bypassed (e.g. some local setups). In production, treat **RLS + non-bypass role** as the source of truth and keep application checks aligned with policy intent.
+
+---
+
 ## Security Checklist
 
 - [ ] All passwords hashed with bcrypt (salt rounds ≥ 12)

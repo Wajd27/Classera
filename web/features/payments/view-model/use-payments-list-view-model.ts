@@ -1,15 +1,20 @@
 "use client";
 
+import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState } from "react";
 import { listPayments } from "../model/payments.repository";
 import type { PaymentRow } from "../model/payments.types";
 
 export function usePaymentsListViewModel() {
+    const { data: session, status } = useSession();
     const [rows, setRows] = useState<PaymentRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState<string>("all");
 
     useEffect(() => {
+        if (status === "loading") {
+            return;
+        }
         let cancelled = false;
         (async () => {
             try {
@@ -22,7 +27,7 @@ export function usePaymentsListViewModel() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [status]);
 
     const filtered = useMemo(() => {
         if (statusFilter === "all") return rows;
@@ -35,5 +40,13 @@ export function usePaymentsListViewModel() {
             .reduce((sum, r) => sum + Number(r.amount), 0);
     }, [filtered]);
 
-    return { rows, loading, statusFilter, setStatusFilter, filtered, totalPaid };
+    return {
+        rows,
+        loading: status === "loading" || loading,
+        statusFilter,
+        setStatusFilter,
+        filtered,
+        totalPaid,
+        userType: session?.user?.user_type ?? "",
+    };
 }

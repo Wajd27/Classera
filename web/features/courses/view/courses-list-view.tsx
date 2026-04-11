@@ -17,22 +17,31 @@ import { Plus } from "lucide-react";
 import { useCoursesListViewModel } from "../view-model/use-courses-list-view-model";
 
 export function CoursesListView() {
-    const { rows, loading } = useCoursesListViewModel();
+    const { rows, loading, scope } = useCoursesListViewModel();
+    const showNewCourse = scope === "manager";
 
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Courses</h1>
-                    <p className="text-muted-foreground">Programs and classes</p>
+                    <h1 className="text-3xl font-bold tracking-tight">
+                        {scope === "manager" ? "Courses" : "My courses"}
+                    </h1>
+                    <p className="text-muted-foreground">
+                        {scope === "manager" && "Programs and classes in your institutes"}
+                        {scope === "teacher" && "Courses you are assigned to teach"}
+                        {scope === "student" && "Courses you are enrolled in"}
+                    </p>
                 </div>
-                <Link
-                    href="/dashboard/courses/new"
-                    className={cn(buttonVariants(), "inline-flex w-fit gap-1")}
-                >
-                    <Plus className="size-4" />
-                    New course
-                </Link>
+                {showNewCourse && (
+                    <Link
+                        href="/dashboard/courses/new"
+                        className={cn(buttonVariants(), "inline-flex w-fit gap-1")}
+                    >
+                        <Plus className="size-4" />
+                        New course
+                    </Link>
+                )}
             </div>
 
             <div className="rounded-xl border border-border bg-card">

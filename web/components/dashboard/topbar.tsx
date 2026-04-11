@@ -4,6 +4,7 @@ import { signOut } from "next-auth/react";
 import { Moon, Sun, LogOut, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -50,18 +51,29 @@ export function DashboardTopbar({
                 <Moon className="hidden size-4 dark:block" />
             </Button>
             <DropdownMenu>
-                <DropdownMenuTrigger className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <Button variant="ghost" className="h-9 gap-2 px-2">
-                        <Avatar className="size-8">
-                            <AvatarFallback className="text-xs">
-                                {initials(user.full_name ?? user.name, user.email)}
-                            </AvatarFallback>
-                        </Avatar>
-                        <span className="hidden max-w-[140px] truncate text-sm sm:inline">
-                            {displayName}
-                        </span>
-                    </Button>
-                </DropdownMenuTrigger>
+                <DropdownMenuTrigger
+                    render={(triggerProps) => (
+                        <Button
+                            {...triggerProps}
+                            type="button"
+                            variant="ghost"
+                            size="default"
+                            className={cn(
+                                "h-9 gap-2 px-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                triggerProps.className
+                            )}
+                        >
+                            <Avatar className="size-8">
+                                <AvatarFallback className="text-xs">
+                                    {initials(user.full_name ?? user.name, user.email)}
+                                </AvatarFallback>
+                            </Avatar>
+                            <span className="hidden max-w-[140px] truncate text-sm sm:inline">
+                                {displayName}
+                            </span>
+                        </Button>
+                    )}
+                />
                 <DropdownMenuContent align="end" className="w-52">
                     <div className="px-2 py-1.5 text-xs text-muted-foreground">
                         <p className="font-medium text-foreground">{displayName}</p>

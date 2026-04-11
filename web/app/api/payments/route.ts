@@ -10,6 +10,9 @@ import {
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { instituteIdAllowed, resolveInstituteScope } from "@/lib/institute-scope";
+import { idsForActiveStudents, isManagerLike } from "@/lib/teacher-student-scope";
+import { logger, serializeError } from "@/lib/logger";
 
 export const dynamic = 'force-dynamic'
 
@@ -25,28 +28,69 @@ export async function GET(req: Request) {
         const limit = parseInt(searchParams.get("limit") || "10");
         const skip = (page - 1) * limit;
         const studentId = searchParams.get("student_id");
+        const ut = user.user_type ?? "";
 
-        const payments = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.student_payments.findMany({
-                where: studentId ? { student_id: studentId } : undefined,
-                skip,
-                take: limit,
-                include: {
-                    students: {
-                        include: {
-                            users_students_user_idTousers: { select: { full_name: true, email: true } }
-                        }
+        if (ut === "teacher") {
+            return errorResponse(
+                "FORBIDDEN",
+                "Teachers cannot access the payments list",
+                undefined,
+                403
+            );
+        }
+
+        const { payments, total } = await withRLSContext(
+            user.id,
+            user.user_type,
+            async (tx: Prisma.TransactionClient) => {
+                const scope = await resolveInstituteScope(tx, user);
+                if (scope.kind === "none") {
+                    return {
+                        payments: [] as Awaited<ReturnType<typeof tx.student_payments.findMany>>,
+                        total: 0,
+                    };
+                }
+
+                const parts: Prisma.student_paymentsWhereInput[] = [];
+                if (scope.kind === "ids") {
+                    parts.push({ institute_id: { in: scope.ids } });
+                }
+                if (ut === "student") {
+                    const sids = await idsForActiveStudents(tx, user.id, scope);
+                    if (!sids.length) {
+                        return {
+                            payments: [] as Awaited<ReturnType<typeof tx.student_payments.findMany>>,
+                            total: 0,
+                        };
                     }
-                },
-                orderBy: { payment_date: 'desc' }
-            });
-        });
+                    parts.push({ student_id: { in: sids } });
+                } else if (studentId) {
+                    parts.push({ student_id: studentId });
+                }
+                const where: Prisma.student_paymentsWhereInput | undefined =
+                    parts.length === 0 ? undefined : parts.length === 1 ? parts[0]! : { AND: parts };
 
-        const total = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.student_payments.count({
-                where: studentId ? { student_id: studentId } : undefined,
-            });
-        });
+                const [rows, count] = await Promise.all([
+                    tx.student_payments.findMany({
+                        where,
+                        skip,
+                        take: limit,
+                        include: {
+                            students: {
+                                include: {
+                                    users_students_user_idTousers: {
+                                        select: { full_name: true, email: true },
+                                    },
+                                },
+                            },
+                        },
+                        orderBy: { payment_date: "desc" },
+                    }),
+                    tx.student_payments.count({ where }),
+                ]);
+                return { payments: rows, total: count };
+            }
+        );
 
         const totalPages = Math.ceil(total / limit) || 1;
         return successResponse(payments, 200, {
@@ -57,7 +101,7 @@ export async function GET(req: Request) {
         });
 
     } catch (error) {
-        console.error("Payments fetch error:", error);
+        logger.error("payments_fetch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
@@ -69,14 +113,28 @@ export async function POST(req: Request) {
             return handleAuthError();
         }
 
+        if (!isManagerLike(user.user_type)) {
+            return errorResponse(
+                "FORBIDDEN",
+                "Only institute managers can record payments",
+                undefined,
+                403
+            );
+        }
+
         const body = await req.json();
         const validatedData = await createPaymentSchema.parseAsync(body);
 
         const student = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.students.findUnique({
+            const scope = await resolveInstituteScope(tx, user);
+            const row = await tx.students.findUnique({
                 where: { id: validatedData.student_id },
-                select: { institute_id: true }
+                select: { institute_id: true },
             });
+            if (!row || !instituteIdAllowed(scope, row.institute_id)) {
+                return null;
+            }
+            return row;
         });
 
         if (!student) {
@@ -123,7 +181,7 @@ export async function POST(req: Request) {
         if (error instanceof z.ZodError) {
             return handleValidationError(error);
         }
-        console.error("Payment creation error:", error);
+        logger.error("payment_creation_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

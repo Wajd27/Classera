@@ -38,7 +38,19 @@ npx prisma generate
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+The dev script runs Next.js on **port 3001** (see `web/package.json`). Open [http://localhost:3001](http://localhost:3001) and set `NEXTAUTH_URL` in `web/.env.local` to the same origin.
+
+For a database schema that matches the Prisma models (typical local dev), run `cd web && npx prisma db push` after PostgreSQL is up, or apply the SQL under `database/` as described in [database/README.md](database/README.md).
+
+## Testing
+
+| Kind | Command | Notes |
+|------|---------|--------|
+| **Unit + API routes** | `cd web && npm test` | Vitest: `lib/**/*.test.ts` (pure helpers) and `tests/api/**/*.test.ts` (HTTP handlers with mocked session/DB; no database) |
+| **Integration** | From `web/`: `npm run test:integration` | Vitest, `tests/integration/**/*.test.ts`, uses `DATABASE_URL` (`.env.local` is loaded when not in CI). Run `npx prisma db push` first so the schema matches. |
+| **E2E smoke** | From `web/`: `npm run test:e2e` (starts `npm run dev` on **3001** when `CI` is unset). In CI, run after `npm run build`; Playwright starts `next start -p 3001`. | Playwright: `e2e/smoke.spec.ts` (login page, `/api/health` liveness, `/api/health/ready`). Readiness needs a working `DATABASE_URL`. |
+
+GitHub Actions ([`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml)) runs unit tests, integration tests, Playwright smoke, lint, typecheck, and build on every `web/**` change.
 
 ## Documentation
 
@@ -48,6 +60,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | Design system | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) |
 | Database schema & API reference | [docs/database/](docs/database/) |
 | Web app (Next.js) | [web/README.md](web/README.md) |
+| **Production deploy** | [docs/project/DEPLOYMENT.md](docs/project/DEPLOYMENT.md) |
 | Database setup (SQL) | [database/README.md](database/README.md) |
 
 ## Features
@@ -55,7 +68,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - PostgreSQL schema with RLS-oriented design
 - Multi-tenant institute model
 - Next.js 14 (App Router) with Prisma and NextAuth
-- Session, course, user, payment, and exam APIs
+- Session, course, user, payment, and exam **APIs**; exams also have a **dashboard** list/create flow (see [docs/project/EXAMS_SCOPE.md](docs/project/EXAMS_SCOPE.md))
 
 ## Tech stack
 

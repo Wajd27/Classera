@@ -10,8 +10,20 @@ import {
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { resolveInstituteScope, type InstituteScope } from "@/lib/institute-scope";
+import { logger, serializeError } from "@/lib/logger";
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic";
+
+function paymentAccessWhere(scope: InstituteScope, paymentId: string): Prisma.student_paymentsWhereInput {
+    if (scope.kind === "none") {
+        return { id: "00000000-0000-0000-0000-000000000000" };
+    }
+    if (scope.kind === "all") {
+        return { id: paymentId };
+    }
+    return { id: paymentId, institute_id: { in: scope.ids } };
+}
 
 export async function GET(
     req: Request,
@@ -24,15 +36,18 @@ export async function GET(
         }
 
         const payment = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.student_payments.findUnique({
-                where: { id: params.id },
+            const scope = await resolveInstituteScope(tx, user);
+            return await tx.student_payments.findFirst({
+                where: paymentAccessWhere(scope, params.id),
                 include: {
                     students: {
                         include: {
-                            users_students_user_idTousers: { select: { full_name: true, email: true } }
-                        }
-                    }
-                }
+                            users_students_user_idTousers: {
+                                select: { full_name: true, email: true },
+                            },
+                        },
+                    },
+                },
             });
         });
 
@@ -43,7 +58,7 @@ export async function GET(
         return successResponse(payment);
 
     } catch (error) {
-        console.error("Payment fetch error:", error);
+        logger.error("payment_fetch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
@@ -62,22 +77,34 @@ export async function PUT(
         const validatedData = await updatePaymentSchema.parseAsync(body);
 
         const updatedPayment = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.student_payments.update({
+            const scope = await resolveInstituteScope(tx, user);
+            const existing = await tx.student_payments.findFirst({
+                where: paymentAccessWhere(scope, params.id),
+                select: { id: true },
+            });
+            if (!existing) {
+                return null;
+            }
+            return tx.student_payments.update({
                 where: { id: params.id },
-                data: validatedData
+                data: validatedData,
             });
         });
 
+        if (!updatedPayment) {
+            return errorResponse("NOT_FOUND", "Payment not found", undefined, 404);
+        }
+
         return successResponse({
             message: "Payment updated successfully",
-            payment: updatedPayment
+            payment: updatedPayment,
         });
 
     } catch (error) {
         if (error instanceof z.ZodError) {
             return handleValidationError(error);
         }
-        console.error("Payment update error:", error);
+        logger.error("payment_update_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

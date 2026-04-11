@@ -13,6 +13,15 @@ All project documentation lives under `docs/` (except the root `README.md`).
 
 ## Quick links
 
+- [MVP phase 1 changelog](project/MVP_PHASE1_CHANGELOG.md)
+- [Production deployment](project/DEPLOYMENT.md) — DB role, RLS, NextAuth, CI, Vercel
+- [Operations](project/OPERATIONS.md) — backups, monitoring, incidents
+- [Migrations discipline](project/MIGRATIONS.md) — production SQL / Prisma workflow
+- [Super admin login](project/SUPER_ADMIN_LOGIN.md) — `users` vs `super_admins`
+- [Onboarding / backfill](project/ONBOARDING.md) — stub checklist for new tenants
+- [Exams scope](project/EXAMS_SCOPE.md) — API + dashboard UI
+- **Testing:** `cd web && npm test` (unit + mocked API route handlers); integration `npm run test:integration` in CI; E2E `npm run build && npm run test:e2e` (Playwright; see [root README](../README.md#testing))
+- CI: GitHub Actions [`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml) — Postgres, `prisma db push`, Vitest unit + integration, Playwright smoke, lint, `tsc`, build
 - [Design system](design/DESIGN_SYSTEM.md)
 - [Data structure overview](project/data-structure.md)
 - [Database schema reference](database/database_schema.md)

@@ -57,6 +57,8 @@ INSERT INTO institute_managers (user_id, institute_id, role, is_primary, is_acti
 -- ============================================================================
 -- 5. TEACHERS
 -- ============================================================================
+-- Each row is a teacher profile for an institute. The app uses teachers.id (not users.id)
+-- for courses.teacher_id and the New course teacher dropdown.
 
 INSERT INTO teachers (id, user_id, institute_id, specialization, hire_date, employment_status, salary_amount, is_active) VALUES
 ('d1111111-1111-1111-1111-111111111111', 'b0000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Computer Science', '2023-09-01', 'active', 8000.00, true),

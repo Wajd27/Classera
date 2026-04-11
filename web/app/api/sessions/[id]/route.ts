@@ -10,8 +10,20 @@ import {
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { resolveInstituteScope, type InstituteScope } from "@/lib/institute-scope";
+import { logger, serializeError } from "@/lib/logger";
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic";
+
+function sessionAccessWhere(scope: InstituteScope, sessionId: string): Prisma.course_sessionsWhereInput {
+    if (scope.kind === "none") {
+        return { id: "00000000-0000-0000-0000-000000000000" };
+    }
+    if (scope.kind === "all") {
+        return { id: sessionId };
+    }
+    return { id: sessionId, institute_id: { in: scope.ids } };
+}
 
 export async function GET(
     req: Request,
@@ -24,11 +36,12 @@ export async function GET(
         }
 
         const sessionRow = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.course_sessions.findUnique({
-                where: { id: params.id },
+            const scope = await resolveInstituteScope(tx, user);
+            return await tx.course_sessions.findFirst({
+                where: sessionAccessWhere(scope, params.id),
                 include: {
-                    courses: { select: { title: true, code: true } }
-                }
+                    courses: { select: { title: true, code: true } },
+                },
             });
         });
 
@@ -39,7 +52,7 @@ export async function GET(
         return successResponse(sessionRow);
 
     } catch (error) {
-        console.error("Session fetch error:", error);
+        logger.error("session_fetch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
@@ -67,22 +80,34 @@ export async function PUT(
         };
 
         const updatedSession = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.course_sessions.update({
+            const scope = await resolveInstituteScope(tx, user);
+            const existing = await tx.course_sessions.findFirst({
+                where: sessionAccessWhere(scope, params.id),
+                select: { id: true },
+            });
+            if (!existing) {
+                return null;
+            }
+            return tx.course_sessions.update({
                 where: { id: params.id },
-                data: updateData
+                data: updateData,
             });
         });
 
+        if (!updatedSession) {
+            return errorResponse("NOT_FOUND", "Session not found", undefined, 404);
+        }
+
         return successResponse({
             message: "Session updated successfully",
-            session: updatedSession
+            session: updatedSession,
         });
 
     } catch (error) {
         if (error instanceof z.ZodError) {
             return handleValidationError(error);
         }
-        console.error("Session update error:", error);
+        logger.error("session_update_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
@@ -97,16 +122,27 @@ export async function DELETE(
             return handleAuthError();
         }
 
-        await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            await tx.course_sessions.delete({
-                where: { id: params.id }
+        const deleted = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
+            const scope = await resolveInstituteScope(tx, user);
+            const existing = await tx.course_sessions.findFirst({
+                where: sessionAccessWhere(scope, params.id),
+                select: { id: true },
             });
+            if (!existing) {
+                return false;
+            }
+            await tx.course_sessions.delete({ where: { id: params.id } });
+            return true;
         });
+
+        if (!deleted) {
+            return errorResponse("NOT_FOUND", "Session not found", undefined, 404);
+        }
 
         return successResponse({ message: "Session deleted successfully" });
 
     } catch (error) {
-        console.error("Session delete error:", error);
+        logger.error("session_delete_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

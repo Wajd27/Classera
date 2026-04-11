@@ -1,0 +1,85 @@
+name: Web CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "web/**"
+      - ".github/workflows/web-ci.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/web-ci.yml"
+
+defaults:
+  run:
+    working-directory: web
+
+env:
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/classera
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: classera
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d classera"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: Enable uuid-ossp + push schema
+        run: npx tsx scripts/ci-enable-uuid.ts && npx prisma db push --skip-generate
+
+      - name: Unit tests (Vitest)
+        run: npm test
+
+      - name: Integration tests (Vitest + Postgres)
+        run: npm run test:integration
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXTAUTH_SECRET: ci-placeholder-secret-at-least-32-chars-long
+          NEXTAUTH_URL: http://localhost:3001
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke (Playwright)
+        run: npm run test:e2e
+        env:
+          CI: "true"
+          NEXTAUTH_SECRET: ci-placeholder-secret-at-least-32-chars-long
+          NEXTAUTH_URL: http://127.0.0.1:3001
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3001

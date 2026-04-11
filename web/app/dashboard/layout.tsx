@@ -14,15 +14,20 @@ export default async function DashboardLayout({
     }
 
     const userType = session.user.user_type ?? "";
+    const allowed = new Set([
+        "institute_manager",
+        "super_admin",
+        "teacher",
+        "student",
+    ]);
 
-    if (userType !== "institute_manager") {
+    if (!allowed.has(userType)) {
         return (
             <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-8 text-center">
-                <h1 className="text-2xl font-semibold">Coming soon</h1>
+                <h1 className="text-2xl font-semibold">Dashboard unavailable</h1>
                 <p className="max-w-md text-muted-foreground">
-                    The dashboard for your role ({userType.replace("_", " ") || "unknown"}) is not
-                    available in this MVP. Please sign in as an institute manager to explore the
-                    product.
+                    Your role ({userType.replaceAll("_", " ") || "unknown"}) does not have a dashboard
+                    in this app yet. Contact your administrator if you need access.
                 </p>
             </div>
         );

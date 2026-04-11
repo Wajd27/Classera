@@ -9,6 +9,10 @@ import {
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { isManagerLike } from "@/lib/teacher-student-scope";
+import { logger, serializeError } from "@/lib/logger";
+import { prisma } from "@/lib/db";
+import { userCanAccessInstitute } from "@/lib/institute-access";
 
 export const dynamic = 'force-dynamic'
 
@@ -54,10 +58,14 @@ export async function GET() {
 
         return successResponse(institute);
     } catch (error) {
-        console.error("Institute GET error:", error);
+        logger.error("institute_get_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
+
+const switchInstituteSchema = z
+    .object({ institute_id: z.string().uuid() })
+    .strict();
 
 export async function PATCH(req: Request) {
     try {
@@ -65,6 +73,55 @@ export async function PATCH(req: Request) {
         if (!user) {
             return handleAuthError();
         }
+
+        const raw = await req.json();
+
+        const switchParsed = switchInstituteSchema.safeParse(raw);
+        if (switchParsed.success) {
+            if (!isManagerLike(user.user_type)) {
+                return errorResponse(
+                    "FORBIDDEN",
+                    "Only managers can switch institute context",
+                    undefined,
+                    403
+                );
+            }
+            const nextId = switchParsed.data.institute_id;
+            const allowed = await userCanAccessInstitute(
+                user.id,
+                user.user_type,
+                nextId
+            );
+            if (!allowed) {
+                return errorResponse(
+                    "FORBIDDEN",
+                    "You do not have access to that institute",
+                    undefined,
+                    403
+                );
+            }
+            const row = await prisma.users.findUnique({
+                where: { id: user.id },
+                select: { preferences: true },
+            });
+            const existing = row?.preferences;
+            const base =
+                existing &&
+                typeof existing === "object" &&
+                !Array.isArray(existing)
+                    ? { ...(existing as Record<string, unknown>) }
+                    : {};
+            base.current_institute_id = nextId;
+            await prisma.users.update({
+                where: { id: user.id },
+                data: { preferences: base as Prisma.InputJsonValue },
+            });
+            return successResponse({
+                message: "Institute context updated",
+                institute_id: nextId,
+            });
+        }
+
         if (!user.institute_id) {
             return errorResponse(
                 "NO_INSTITUTE",
@@ -74,8 +131,16 @@ export async function PATCH(req: Request) {
             );
         }
 
-        const body = await req.json();
-        const data = await patchInstituteSchema.parseAsync(body);
+        if (!isManagerLike(user.user_type)) {
+            return errorResponse(
+                "FORBIDDEN",
+                "Only institute managers can update institute settings",
+                undefined,
+                403
+            );
+        }
+
+        const data = await patchInstituteSchema.parseAsync(raw);
 
         const cleaned = Object.fromEntries(
             Object.entries(data).filter(([, v]) => v !== undefined && v !== "")
@@ -100,7 +165,7 @@ export async function PATCH(req: Request) {
         if (error instanceof z.ZodError) {
             return handleValidationError(error);
         }
-        console.error("Institute PATCH error:", error);
+        logger.error("institute_patch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

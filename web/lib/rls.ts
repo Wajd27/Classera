@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import prisma from './db';
+import { logger } from '@/lib/logger';
 
 /**
  * Execute a function with RLS context using a transaction to ensure the same connection is used.
@@ -17,7 +18,10 @@ export async function withRLSContext<T>(
             await tx.$executeRaw`SELECT set_config('app.current_user_type', ${userType}, true)`;
             return await callback(tx);
         } catch (error) {
-            console.error('RLS Context Error:', error);
+            logger.error('rls_context_error', {
+                name: (error as Error)?.name,
+                message: (error as Error)?.message,
+            });
             throw error;
         }
     });

@@ -10,6 +10,15 @@ import {
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { instituteIdAllowed, resolveInstituteScope } from "@/lib/institute-scope";
+import {
+    courseIdsForEnrolledStudents,
+    idsForActiveStudents,
+    idsForActiveTeachers,
+    studentEnrolledInCourse,
+    teacherTeachesCourse,
+} from "@/lib/teacher-student-scope";
+import { logger, serializeError } from "@/lib/logger";
 
 export const dynamic = 'force-dynamic'
 
@@ -25,24 +34,86 @@ export async function GET(req: Request) {
         const limit = parseInt(searchParams.get("limit") || "10");
         const skip = (page - 1) * limit;
         const courseId = searchParams.get("course_id");
+        const ut = user.user_type ?? "";
+        const teacherSelf = searchParams.get("teacher_self") === "1";
+        const enrolledOnly = searchParams.get("enrolled") === "1";
 
-        const sessions = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.course_sessions.findMany({
-                where: courseId ? { course_id: courseId } : undefined,
-                skip,
-                take: limit,
-                include: {
-                    courses: { select: { title: true, code: true } }
-                },
-                orderBy: { start_time: 'asc' }
-            });
-        });
+        const { sessions, total } = await withRLSContext(
+            user.id,
+            user.user_type,
+            async (tx: Prisma.TransactionClient) => {
+                const scope = await resolveInstituteScope(tx, user);
+                if (scope.kind === "none") {
+                    return {
+                        sessions: [] as Awaited<ReturnType<typeof tx.course_sessions.findMany>>,
+                        total: 0,
+                    };
+                }
 
-        const total = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.course_sessions.count({
-                where: courseId ? { course_id: courseId } : undefined,
-            });
-        });
+                if (courseId && ut === "student") {
+                    const ok = await studentEnrolledInCourse(tx, user.id, scope, courseId);
+                    if (!ok) {
+                        return {
+                            sessions: [] as Awaited<ReturnType<typeof tx.course_sessions.findMany>>,
+                            total: 0,
+                        };
+                    }
+                }
+                if (courseId && ut === "teacher") {
+                    const ok = await teacherTeachesCourse(tx, user.id, scope, courseId);
+                    if (!ok) {
+                        return {
+                            sessions: [] as Awaited<ReturnType<typeof tx.course_sessions.findMany>>,
+                            total: 0,
+                        };
+                    }
+                }
+
+                const parts: Prisma.course_sessionsWhereInput[] = [];
+                if (scope.kind === "ids") {
+                    parts.push({ institute_id: { in: scope.ids } });
+                }
+                if (courseId) {
+                    parts.push({ course_id: courseId });
+                }
+                if (teacherSelf && ut === "teacher") {
+                    const tids = await idsForActiveTeachers(tx, user.id, scope);
+                    if (!tids.length) {
+                        return {
+                            sessions: [] as Awaited<ReturnType<typeof tx.course_sessions.findMany>>,
+                            total: 0,
+                        };
+                    }
+                    parts.push({ courses: { teacher_id: { in: tids } } });
+                } else if (enrolledOnly && ut === "student") {
+                    const sids = await idsForActiveStudents(tx, user.id, scope);
+                    const cids = await courseIdsForEnrolledStudents(tx, sids);
+                    if (!cids.length) {
+                        return {
+                            sessions: [] as Awaited<ReturnType<typeof tx.course_sessions.findMany>>,
+                            total: 0,
+                        };
+                    }
+                    parts.push({ course_id: { in: cids } });
+                }
+                const where: Prisma.course_sessionsWhereInput | undefined =
+                    parts.length === 0 ? undefined : parts.length === 1 ? parts[0]! : { AND: parts };
+
+                const [rows, count] = await Promise.all([
+                    tx.course_sessions.findMany({
+                        where,
+                        skip,
+                        take: limit,
+                        include: {
+                            courses: { select: { title: true, code: true } },
+                        },
+                        orderBy: { start_time: "asc" },
+                    }),
+                    tx.course_sessions.count({ where }),
+                ]);
+                return { sessions: rows, total: count };
+            }
+        );
 
         const totalPages = Math.ceil(total / limit) || 1;
         return successResponse(sessions, 200, {
@@ -53,7 +124,7 @@ export async function GET(req: Request) {
         });
 
     } catch (error) {
-        console.error("Sessions fetch error:", error);
+        logger.error("sessions_fetch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
@@ -65,15 +136,34 @@ export async function POST(req: Request) {
             return handleAuthError();
         }
 
+        if (user.user_type === "student") {
+            return errorResponse(
+                "FORBIDDEN",
+                "Students cannot create sessions",
+                undefined,
+                403
+            );
+        }
+
         const body = await req.json();
         const validatedData = await createSessionSchema.parseAsync(body);
 
         const courseInfo = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
+            const scope = await resolveInstituteScope(tx, user);
             const course = await tx.courses.findUnique({
                 where: { id: validatedData.course_id },
-                select: { institute_id: true }
+                select: { institute_id: true },
             });
-            if (!course) return null;
+            if (!course || !instituteIdAllowed(scope, course.institute_id)) {
+                return null;
+            }
+
+            if (user.user_type === "teacher") {
+                const teaches = await teacherTeachesCourse(tx, user.id, scope, validatedData.course_id);
+                if (!teaches) {
+                    return null;
+                }
+            }
 
             const lastSession = await tx.course_sessions.findFirst({
                 where: { course_id: validatedData.course_id },
@@ -124,7 +214,7 @@ export async function POST(req: Request) {
         if (error instanceof z.ZodError) {
             return handleValidationError(error);
         }
-        console.error("Session creation error:", error);
+        logger.error("session_creation_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

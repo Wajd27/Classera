@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { createCourse, listTeachers } from "../model/courses.repository";
-import type { UserRow } from "@/features/users/model/users.types";
+import type { TeacherOptionRow } from "../model/courses.types";
 
 const schema = z.object({
     title: z.string().min(3),
@@ -24,7 +24,7 @@ const schema = z.object({
         "archived",
         "cancelled",
     ]),
-    teacher_id: z.string().optional(),
+    teacher_id: z.string().min(1, "Teacher is required").uuid("Invalid teacher ID"),
 });
 
 export type NewCourseFormValues = z.infer<typeof schema>;
@@ -33,7 +33,8 @@ export function useNewCourseViewModel() {
     const router = useRouter();
     const { data: session, status } = useSession();
     const [loading, setLoading] = useState(false);
-    const [teachers, setTeachers] = useState<UserRow[]>([]);
+    const [teachersLoading, setTeachersLoading] = useState(true);
+    const [teachers, setTeachers] = useState<TeacherOptionRow[]>([]);
     const [courseStatus, setCourseStatus] = useState<NewCourseFormValues["status"]>("draft");
 
     const form = useForm<NewCourseFormValues>({
@@ -51,10 +52,28 @@ export function useNewCourseViewModel() {
 
     useEffect(() => {
         (async () => {
-            const list = await listTeachers();
-            setTeachers(list);
+            try {
+                const { teachers: list, error } = await listTeachers();
+                setTeachers(list);
+                if (error) {
+                    toast.error(error);
+                }
+            } finally {
+                setTeachersLoading(false);
+            }
         })();
     }, []);
+
+    const { getValues, setValue } = form;
+
+    /** Drop stale teacher_id (e.g. old user id) if it is not a valid option anymore. */
+    useEffect(() => {
+        const tid = getValues("teacher_id");
+        if (!tid) return;
+        if (!teachers.some((t) => t.id === tid)) {
+            setValue("teacher_id", "");
+        }
+    }, [teachers, getValues, setValue]);
 
     async function onSubmit(values: NewCourseFormValues) {
         const instituteId = session?.user?.institute_id;
@@ -73,7 +92,7 @@ export function useNewCourseViewModel() {
             };
             if (values.start_date) body.start_date = values.start_date;
             if (values.end_date) body.end_date = values.end_date;
-            if (values.teacher_id) body.teacher_id = values.teacher_id;
+            body.teacher_id = values.teacher_id;
 
             const result = await createCourse(body);
             if (!result.ok) {
@@ -91,11 +110,12 @@ export function useNewCourseViewModel() {
     return {
         sessionLoading: status === "loading",
         loading,
+        teachersLoading,
         teachers,
         courseStatus,
         setCourseStatus,
         form,
-        setValue: form.setValue,
+        setValue,
         onSubmit: form.handleSubmit(onSubmit),
     };
 }

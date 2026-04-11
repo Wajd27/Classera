@@ -5,11 +5,16 @@ export type CourseRow = {
     status: string | null;
     institutes?: { name: string };
     teachers?: { users: { full_name: string | null } | null } | null;
+    /** Active enrollments (excludes dropped / failed / suspended) when `enrollment_counts=1` was used. */
+    enrollment_count?: number;
 };
 
 export type Enrollment = {
     id: string;
     enrollment_status: string | null;
+    current_grade?: unknown;
+    final_grade?: unknown;
+    letter_grade?: string | null;
     students: {
         users_students_user_idTousers: { full_name: string; email: string } | null;
     };
@@ -37,4 +42,23 @@ export type CourseSessionRow = {
     end_time: string;
     status: string | null;
     session_type: string;
+};
+
+/** Row from `GET /api/institute/teachers` — `id` is `teachers.id` (use for `courses.teacher_id`). */
+export type TeacherOptionRow = {
+    id: string;
+    user_id: string;
+    full_name: string;
+    email: string;
+};
+
+export type CourseMaterialRow = {
+    id: string;
+    title: string;
+    material_type: string;
+    file_url: string;
+    file_name: string | null;
+    mime_type: string | null;
+    created_at?: string | null;
+    users?: { full_name: string | null } | null;
 };

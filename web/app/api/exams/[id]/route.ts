@@ -10,8 +10,21 @@ import {
     handleValidationError,
     successResponse,
 } from "@/lib/api-response";
+import { resolveInstituteScope, type InstituteScope } from "@/lib/institute-scope";
+import { logger, serializeError } from "@/lib/logger";
+import { sanitizeExamQuestionForStudent } from "@/lib/exam-attempt-helpers";
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic";
+
+function examAccessWhere(scope: InstituteScope, examId: string): Prisma.examsWhereInput {
+    if (scope.kind === "none") {
+        return { id: "00000000-0000-0000-0000-000000000000" };
+    }
+    if (scope.kind === "all") {
+        return { id: examId };
+    }
+    return { id: examId, institute_id: { in: scope.ids } };
+}
 
 export async function GET(
     req: Request,
@@ -23,26 +36,43 @@ export async function GET(
             return handleAuthError();
         }
 
-        const exam = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.exams.findUnique({
-                where: { id: params.id },
+        const examRow = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
+            const scope = await resolveInstituteScope(tx, user);
+            return await tx.exams.findFirst({
+                where: examAccessWhere(scope, params.id),
                 include: {
                     courses: { select: { title: true, code: true } },
                     exam_attempts: {
-                        select: { id: true }
-                    }
-                }
+                        select: { id: true },
+                    },
+                    exam_questions: {
+                        orderBy: [{ order_index: "asc" }, { created_at: "asc" }],
+                    },
+                },
             });
         });
 
-        if (!exam) {
+        if (!examRow) {
             return errorResponse("NOT_FOUND", "Exam not found", undefined, 404);
         }
 
-        return successResponse(exam);
+        const isStudent = user.user_type === "student";
+        const { exam_questions: rawQuestions, ...examBase } = examRow;
+        const visible = (rawQuestions ?? []).filter((q) =>
+            isStudent ? q.is_active !== false : true
+        );
+        const exam_questions = visible.map((q) => {
+            const row = isStudent ? sanitizeExamQuestionForStudent(q) : q;
+            return {
+                ...row,
+                points: row.points != null ? Number(row.points) : row.points,
+            };
+        });
+
+        return successResponse({ ...examBase, exam_questions });
 
     } catch (error) {
-        console.error("Exam fetch error:", error);
+        logger.error("exam_fetch_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }
@@ -70,24 +100,44 @@ export async function PUT(
         };
 
         const updatedExam = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            return await tx.exams.update({
+            const scope = await resolveInstituteScope(tx, user);
+            const existing = await tx.exams.findFirst({
+                where: examAccessWhere(scope, params.id),
+                select: { id: true },
+            });
+            if (!existing) {
+                return null;
+            }
+            return tx.exams.update({
                 where: { id: params.id },
-                data: updatePayload
+                data: updatePayload,
             });
         });
 
+        if (!updatedExam) {
+            return errorResponse("NOT_FOUND", "Exam not found", undefined, 404);
+        }
+
         return successResponse({
             message: "Exam updated successfully",
-            exam: updatedExam
+            exam: updatedExam,
         });
 
     } catch (error) {
         if (error instanceof z.ZodError) {
             return handleValidationError(error);
         }
-        console.error("Exam update error:", error);
+        logger.error("exam_update_error", serializeError(error));
         return handleDatabaseError(error);
     }
+}
+
+/** Alias of `PUT` for clients that prefer `PATCH`. */
+export async function PATCH(
+    req: Request,
+    ctx: { params: { id: string } }
+) {
+    return PUT(req, ctx);
 }
 
 export async function DELETE(
@@ -100,16 +150,27 @@ export async function DELETE(
             return handleAuthError();
         }
 
-        await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
-            await tx.exams.delete({
-                where: { id: params.id }
+        const deleted = await withRLSContext(user.id, user.user_type, async (tx: Prisma.TransactionClient) => {
+            const scope = await resolveInstituteScope(tx, user);
+            const existing = await tx.exams.findFirst({
+                where: examAccessWhere(scope, params.id),
+                select: { id: true },
             });
+            if (!existing) {
+                return false;
+            }
+            await tx.exams.delete({ where: { id: params.id } });
+            return true;
         });
+
+        if (!deleted) {
+            return errorResponse("NOT_FOUND", "Exam not found", undefined, 404);
+        }
 
         return successResponse({ message: "Exam deleted successfully" });
 
     } catch (error) {
-        console.error("Exam delete error:", error);
+        logger.error("exam_delete_error", serializeError(error));
         return handleDatabaseError(error);
     }
 }

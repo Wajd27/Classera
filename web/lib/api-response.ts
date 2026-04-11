@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
+import { logger, serializeError } from '@/lib/logger'
 
 export interface ApiError {
     code: string
@@ -56,7 +57,7 @@ export function handleValidationError(error: ZodError): NextResponse<ApiResponse
 }
 
 export function handleDatabaseError(error: any): NextResponse<ApiResponse> {
-    console.error('Database error:', error)
+    logger.error('database_error', serializeError(error))
 
     if (error.code === 'P2002') {
         return errorResponse(
