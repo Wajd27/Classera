@@ -109,6 +109,8 @@ PostgreSQL RLS is the long-term source of truth, but many local DBs run **withou
 
 After a reset: no users until you run `web` `npx prisma db seed` and/or `database/seeds/sample_data.sql`.
 
+**CI:** GitHub applies `uuid-ossp` with **`psql`** then `prisma db push` (see **[CI_AND_TESTING.md](CI_AND_TESTING.md)**). **`teacher_salaries`** generated columns exist in SQL only; Prisma `db push` uses plain nullable columns — see **[MIGRATIONS.md](MIGRATIONS.md)**.
+
 ---
 
 ## 5. Stopping local dev servers
@@ -143,8 +145,8 @@ On Windows, listeners on **3000–3002** were stopped via `netstat` + `Stop-Proc
 | 4 | **Auth rate limits + security headers** | ~~Done~~ (headers in `next.config.js`; rate limits when Upstash env set). |
 | 5 | **Production RLS verification script** | ~~Expanded~~ — `database/scripts/verify_production_rls.sql`; run as app role after deploy. |
 | 6 | **Exams dashboard** | ~~Partial~~ — Full CRUD + take + staff attempt list on detail; see **[EXAMS_SCOPE.md](EXAMS_SCOPE.md)** for future polish. |
-| 7 | **Documentation** | ~~Partial~~ — Root `README.md`, `docs/README.md`, `DEPLOYMENT.md`, `OPERATIONS.md`, `MIGRATIONS.md`, `ONBOARDING.md`, `SUPER_ADMIN_LOGIN.md`. |
-| 8 | **CI and tests** | ~~Partial~~ — GitHub Actions: Postgres, `prisma db push`, `npm test`, `npm run test:integration`, **`npm run test:e2e`** (Playwright + auth guard), `lint`, `tsc`, `build`. |
+| 7 | **Documentation** | ~~Partial~~ — Root `README.md`, `docs/README.md`, **`CI_AND_TESTING.md`**, `DEPLOYMENT.md`, `OPERATIONS.md`, `MIGRATIONS.md`, `ONBOARDING.md`, `SUPER_ADMIN_LOGIN.md`. |
+| 8 | **CI and tests** | ~~Green on `main`~~ — Web CI: Postgres 16 service, `psql` + `uuid-ossp`, `prisma db push`, Vitest unit + integration, Playwright smoke, `lint`, `tsc`, `build` (see **`CI_AND_TESTING.md`**). |
 
 **Longer-term (not in the table above):** richer onboarding/backfill automation (see **[ONBOARDING.md](ONBOARDING.md)**).
 
@@ -152,4 +154,4 @@ On Windows, listeners on **3000–3002** were stopped via `netstat` + `Stop-Proc
 
 ---
 
-*Last updated: 2026-04-11 — Phase 2 consolidation: RLS verify script expansion, security headers/COOP, exam staff attempts UI, tests, sessions/payments UX, changelog sync.*
+*Last updated: 2026-04-11 — Docs: **`CI_AND_TESTING.md`**, `MIGRATIONS.md` (teacher_salaries / `db push`), cross-links in READMEs, `DEPLOYMENT.md` CI section; CI fixes: `psql` uuid, `127.0.0.1` + `sslmode=disable`, Prisma salary columns.*

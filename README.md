@@ -50,17 +50,19 @@ For a database schema that matches the Prisma models (typical local dev), run `c
 | **Integration** | From `web/`: `npm run test:integration` | Vitest, `tests/integration/**/*.test.ts`, uses `DATABASE_URL` (`.env.local` is loaded when not in CI). Run `npx prisma db push` first so the schema matches. |
 | **E2E smoke** | From `web/`: `npm run test:e2e` (starts `npm run dev` on **3001** when `CI` is unset). In CI, run after `npm run build`; Playwright starts `next start -p 3001`. | Playwright: `e2e/smoke.spec.ts` (login page, `/api/health` liveness, `/api/health/ready`). Readiness needs a working `DATABASE_URL`. |
 
-GitHub Actions ([`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml)) runs unit tests, integration tests, Playwright smoke, lint, typecheck, and build on every `web/**` change.
+GitHub Actions ([`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml)) runs unit tests, integration tests, Playwright smoke, lint, typecheck, and build on every `web/**` change. **Step-by-step CI behavior, env vars, and troubleshooting:** [docs/project/CI_AND_TESTING.md](docs/project/CI_AND_TESTING.md).
 
 ## Documentation
 
 | Topic | Location |
 |--------|----------|
 | Index | [docs/README.md](docs/README.md) |
+| **CI & testing** | [docs/project/CI_AND_TESTING.md](docs/project/CI_AND_TESTING.md) |
 | Design system | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) |
 | Database schema & API reference | [docs/database/](docs/database/) |
 | Web app (Next.js) | [web/README.md](web/README.md) |
 | **Production deploy** | [docs/project/DEPLOYMENT.md](docs/project/DEPLOYMENT.md) |
+| **Migrations / Prisma vs SQL** | [docs/project/MIGRATIONS.md](docs/project/MIGRATIONS.md) |
 | Database setup (SQL) | [database/README.md](database/README.md) |
 
 ## Features

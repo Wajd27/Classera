@@ -57,3 +57,10 @@ Companion to [DEPLOYMENT.md](DEPLOYMENT.md) for running Classera in production.
 2. Check monitoring and recent deploys.
 3. Review structured logs for `database_error`, `rls_context_error`, `health_db_check_failed`.
 4. If DB suspected: provider status, connection limits, `verify_production_rls.sql` as app role.
+
+---
+
+## Related
+
+- [CI_AND_TESTING.md](CI_AND_TESTING.md) — automated checks on `main` (health endpoints are exercised in Playwright smoke in CI)
+- [DEPLOYMENT.md](DEPLOYMENT.md) — deploy and smoke after release

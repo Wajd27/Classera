@@ -17,4 +17,5 @@ Use this checklist when importing a new institute or refreshing demo environment
 ## Related
 
 - [DEPLOYMENT.md](DEPLOYMENT.md) — production env and role
+- [CI_AND_TESTING.md](CI_AND_TESTING.md) — what runs on every push (`web/`)
 - [database/README.md](../database/README.md) — schema order

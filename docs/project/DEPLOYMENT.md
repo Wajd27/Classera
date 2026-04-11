@@ -80,13 +80,17 @@ See also [web/.env.production.example](../../web/.env.production.example) (copy-
 
 ## 4. CI on `main`
 
-The **Web CI** workflow ([`.github/workflows/web-ci.yml`](../../.github/workflows/web-ci.yml)) runs tests, `prisma db push` (ephemeral Postgres), lint, typecheck, and `next build`.
+The **Web CI** workflow ([`.github/workflows/web-ci.yml`](../../.github/workflows/web-ci.yml)) runs on pushes/PRs that touch `web/**` or the workflow file. It provisions **PostgreSQL 16** as a service, installs dependencies with **`npm ci`**, creates **`uuid-ossp`** via **`psql`** (not Prisma), runs **`prisma db push`**, then **unit tests**, **integration tests** (when `CI=true`), **ESLint**, **TypeScript**, **`next build`**, and **Playwright** smoke tests against **`next start`**.
+
+**Details, env vars, and troubleshooting:** **[CI_AND_TESTING.md](CI_AND_TESTING.md)**.
 
 **Recommended GitHub settings**
 
 1. **Settings → Branches → Branch protection** for `main`: require the **Web CI** / `build` check before merge.
 2. Use **pull requests** into `main`** so CI runs on the PR; merging runs CI again on `main` for the same commit if `web/**` changed.
 3. You can trigger a manual run: **Actions → Web CI → Run workflow** (`workflow_dispatch`).
+
+**Note:** GitHub may show a **Node.js 20 deprecation** warning for `actions/checkout` / `actions/setup-node` runtimes. That refers to the **Action’s** embedded Node, not necessarily your app. This workflow pins **Node 22** for `npm` / `next` / `vitest` via `setup-node`.
 
 ---
 
@@ -119,6 +123,8 @@ The **Web CI** workflow ([`.github/workflows/web-ci.yml`](../../.github/workflow
 
 ## 7. Related docs
 
+- [CI and testing](CI_AND_TESTING.md) — GitHub Actions workflow, local parity, troubleshooting
+- [Migrations — Prisma vs SQL](MIGRATIONS.md)
 - [Operations — backups & monitoring](OPERATIONS.md)
 - [Security model — production RLS & app role](../database/security_model.md#production-application-database-role-and-rls)
 - [MVP phase 1 changelog](MVP_PHASE1_CHANGELOG.md)

@@ -71,6 +71,21 @@ psql -U postgres -d classera -f seeds\mock_data_expanded.sql
 
 ---
 
+## Operational scripts (English reference)
+
+Scripts under `database/scripts/` (paths use `/` for cross-platform docs):
+
+| Script | Purpose |
+|--------|---------|
+| [`scripts/enable_uuid.sql`](scripts/enable_uuid.sql) | `CREATE EXTENSION IF NOT EXISTS "uuid-ossp";` before UUID defaults work. |
+| [`scripts/verify_production_rls.sql`](scripts/verify_production_rls.sql) | Run as the **application** DB user: `rolbypassrls` and RLS flags on core tables (see [DEPLOYMENT.md](../docs/project/DEPLOYMENT.md)). |
+| [`scripts/grant_classera_app_role.sql`](scripts/grant_classera_app_role.sql) | Template for a non-`BYPASSRLS` app role (`classera_app`). |
+| [`scripts/refresh_no_seed.ps1`](scripts/refresh_no_seed.ps1) | Windows: reset schema from SQL files without seeds. |
+
+CI and local Prisma workflows: [../docs/project/CI_AND_TESTING.md](../docs/project/CI_AND_TESTING.md).
+
+---
+
 ## ✅ Verify Setup
 
 اختبر قاعدة البيانات:
