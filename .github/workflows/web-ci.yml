@@ -15,8 +15,9 @@ defaults:
   run:
     working-directory: web
 
+# Use 127.0.0.1 (not localhost) so Node/Prisma use IPv4; ::1 often breaks against the service-mapped port.
 env:
-  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/classera
+  DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/classera
 
 jobs:
   build:
@@ -42,7 +43,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -80,6 +81,7 @@ jobs:
         run: npm run test:e2e
         env:
           CI: "true"
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/classera
           NEXTAUTH_SECRET: ci-placeholder-secret-at-least-32-chars-long
           NEXTAUTH_URL: http://127.0.0.1:3001
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3001
