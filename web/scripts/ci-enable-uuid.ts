@@ -1,9 +1,20 @@
 /**
  * Ensures uuid-ossp exists before `prisma db push` (schema defaults use uuid_generate_v4()).
- * Run in CI only; local databases often already have the extension.
+ * GitHub Actions uses `psql` in `.github/workflows/web-ci.yml` (avoids Prisma/tsx flakiness).
+ * Run locally when needed: `npx tsx scripts/ci-enable-uuid.ts`
  */
 import { PrismaClient } from "@prisma/client";
 
-const prisma = new PrismaClient();
-await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
-await prisma.$disconnect();
+async function main() {
+    const prisma = new PrismaClient();
+    try {
+        await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+    } finally {
+        await prisma.$disconnect();
+    }
+}
+
+main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+});
