@@ -20,6 +20,7 @@ All project documentation lives under `docs/` (except the root `README.md`).
 - [Migrations discipline](project/MIGRATIONS.md) — production SQL / Prisma workflow
 - [Super admin login](project/SUPER_ADMIN_LOGIN.md) — `users` vs `super_admins`
 - [Onboarding / backfill](project/ONBOARDING.md) — stub checklist for new tenants
+- [Deferred operations](project/DEFERRED_OPERATIONS.md) — deploy / branch protection / E2E login (parked for later)
 - [Exams scope](project/EXAMS_SCOPE.md) — API + dashboard UI
 - **Testing:** `cd web && npm test` (unit + mocked API route handlers); integration `npm run test:integration` in CI; E2E `npm run build && npm run test:e2e` (Playwright; see [root README](../README.md#testing))
 - **CI:** [`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml) — full narrative in [CI_AND_TESTING.md](project/CI_AND_TESTING.md)
